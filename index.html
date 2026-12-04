@@ -412,7 +412,7 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
               <div><span>2</span>Алғашқы рет — әкімшіден алған 6 таңбалы PIN-кодты енгізеді (телефон байланады).</div>
               <div><span>3</span>«КЕЛДІМ» батырмасын басып, геолокацияға рұқсат береді.</div>
               <div><span>4</span>Мұғалім кетерде тағы да QR-ды сканерлеп, «КЕТЕМІН» батырмасын басады.</div>
-              <div><span>5</span>Оқушыларға кодты сынып жетекші «Менің сыныбым» бөлімінен береді. Уақытында келген оқушы ештеңе баспайды, кешіккенде ғана QR-ды сканерлеп «КЕШІКТІМ» басады.</div>
+              <div><span>5</span>Оқушы алғашқы рет QR-ды сканерлегенде сыныбы мен аты-жөнін жазып тіркеледі, сынып жетекші «Менің сыныбым» бөлімінде растайды. Уақытында келген оқушы ештеңе баспайды, кешіккенде ғана QR-ды сканерлеп «КЕШІКТІМ» басады.</div>
             </div>
           </div>
         </div>
@@ -428,7 +428,7 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
   <div class="p-qr" id="posterQr"></div>
   <div class="p-steps">
     <div><b>1</b>Телефон камерасын QR-кодқа бағыттаңыз</div>
-    <div><b>2</b>Алғашқы рет — 6 таңбалы кодты енгізіңіз (оқушыға — сынып жетекшіден)</div>
+    <div><b>2</b>Алғашқы рет: оқушы — сыныбы мен аты-жөнін жазып тіркеледі, мұғалім — PIN-кодты енгізеді</div>
     <div><b>3</b>Батырманы басыңыз — белгі тек мектеп ішінде қойылады</div>
   </div>
   <div class="p-foot"><span class="sname">Smart Білім мектебі</span> · <span class="saddr">Батыс-2, 50Н</span></div>
@@ -521,14 +521,28 @@ function renderTeacher(){
   const m = T.me, body = $('#tBody');
   if (m.student) return renderStudent();
   if (!m.teacher){
+    if (tokenAlive() && T.mode === 'reg') return regForm();
+    if (tokenAlive() && T.mode !== 'pin'){
+      body.innerHTML = `<div class="card rise">
+        <h2 style="font-size:20px">Алғашқы рет кіру</h2>
+        <p class="mut" style="margin:6px 0 18px">Бұл телефон әлі тіркелмеген. Кім екеніңді таңда:</p>
+        <button class="btn pri" id="chSt" style="width:100%;padding:18px;font-size:17px">🎒 Мен оқушымын — тіркелу</button>
+        <button class="btn ghost" id="chTe" style="width:100%;padding:15px;margin-top:10px">👩‍🏫 Мен мұғаліммін (PIN-код)</button>
+      </div>`;
+      $('#chSt').onclick = () => { T.mode = 'reg'; renderTeacher(); };
+      $('#chTe').onclick = () => { T.mode = 'pin'; renderTeacher(); };
+      return;
+    }
     body.innerHTML = tokenAlive() ? `
       <div class="card rise">
-        <h2 style="font-size:20px">Алғашқы рет кіру</h2>
-        <p class="mut" style="margin:6px 0 18px">6 таңбалы кодты енгізіңіз: <b>оқушы</b> — сынып жетекшіден, <b>мұғалім</b> — әкімшіден алған код. Осы телефон сіздің атыңызға байланады, басқа телефоннан белгі қою мүмкін болмайды.</p>
+        <button class="btn ghost xs" id="pinBack">← Артқа</button>
+        <h2 style="font-size:20px;margin-top:12px">Мұғалімнің алғашқы кіруі</h2>
+        <p class="mut" style="margin:6px 0 18px">Әкімшіден алған 6 таңбалы PIN-кодты енгізіңіз. Осы телефон сіздің атыңызға байланады, басқа телефоннан белгі қою мүмкін болмайды.</p>
         <input id="pinIn" class="input pin" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="••••••" autocomplete="off" autocorrect="off" spellcheck="false">
         <button class="btn pri" id="pinBtn" style="width:100%;margin-top:14px;padding:15px">Растау</button>
         <p id="pinErr" class="sm" style="color:var(--bad);margin-top:10px"></p>
       </div>` : scanCard('Бастау үшін мектеп кіреберісіндегі плакаттағы QR-кодты телефон камерасымен сканерлеңіз.');
+    if ($('#pinBack')) $('#pinBack').onclick = () => { T.mode = ''; renderTeacher(); };
     const pb = $('#pinBtn');
     if (pb){
       const go = async () => {
@@ -559,7 +573,7 @@ function renderTeacher(){
       : `<div style="margin-top:18px">${scanInline()}</div>`}
     </div>
     <div class="card rise" style="margin-top:16px;animation-delay:.05s">
-      <div class="row"><div style="font-size:30px">👨‍🎓</div><div class="grow"><h3 style="font-size:16px">Менің сыныбым</h3><div class="mut sm">Кешіккен оқушылар, оқушылар тізімі мен кодтары</div></div>
+      <div class="row"><div style="font-size:30px">👨‍🎓</div><div class="grow"><h3 style="font-size:16px">Менің сыныбым</h3><div class="mut sm">Кешіккен оқушылар, жаңа тіркелулерді растау</div>${m.stPending ? `<div style="margin-top:6px"><span class="chip c-warn">🆕 Растауды күтуде: ${m.stPending}</span></div>` : ''}</div>
       <button class="btn pri" onclick="openClass()">Ашу</button></div>
     </div>
     <div class="card rise" style="margin-top:16px;animation-delay:.08s">
@@ -654,7 +668,8 @@ function renderStudent(note){
   const m = T.me, x = m.student, body = $('#tBody');
   const startS = x.shift === '2' ? m.stc.st2 : m.stc.st1, start = toMin(startS);
   const head = `<div class="who"><div class="avatar">${esc(initials(x.name))}</div>
-    <div class="grow"><h2>${esc(x.name)}</h2><div class="mut sm">${esc(x.cls)} сынып оқушысы${x.teacher ? ' · жетекшісі ' + esc(x.teacher) : ''}</div></div></div>`;
+    <div class="grow"><h2>${esc(x.name)}</h2><div class="mut sm">${esc(x.cls)} сынып оқушысы${x.teacher ? ' · жетекшісі ' + esc(x.teacher) : ''}</div></div></div>` +
+    (x.status === 'pending' ? `<div style="margin-top:10px"><span class="chip c-warn">⏳ Тіркелуің сынып жетекшіңнің растауын күтуде</span></div>` : '');
   if (m.lateRec){
     body.innerHTML = `<div class="card rise" style="margin-bottom:16px">${head}</div>
       <div class="card rise result">
@@ -676,6 +691,37 @@ function renderStudent(note){
   </div>`;
   if ($('#stBtn')) $('#stBtn').onclick = stCheck;
 }
+async function regForm(){
+  const body = $('#tBody');
+  body.innerHTML = `<div class="card rise" style="display:grid;place-items:center;padding:40px"><div class="spinner"></div></div>`;
+  let cl;
+  try { cl = await api('stClasses', { token:T.token }); } catch(e){ return tError(e.message, true); }
+  const grp = [['қаз','Қазақ сыныптары'],['орыс','Орыс сыныптары']].map(([v,t]) => { const g = cl.filter(c => (c.lang === 'орыс' ? 'орыс' : 'қаз') === v);
+    return g.length ? `<optgroup label="${t}">${g.map(c => `<option value="${esc(c.key)}">${esc(c.cls)} — ${esc(c.teacher)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  body.innerHTML = `<div class="card rise">
+    <button class="btn ghost xs" id="rgBack">← Артқа</button>
+    <h2 style="font-size:20px;margin-top:12px">🎒 Оқушы тіркелуі</h2>
+    <p class="mut sm" style="margin-top:6px">Бір рет қана тіркелесің. Аты-жөніңді <b>шын</b> жаз — оны сынып жетекшің тексеріп растайды. Өтірік атпен тіркелсең, жетекші қабылдамайды.</p>
+    ${cl.length ? `<label class="field"><span>Сыныбың</span><select class="input" id="rgCls"><option value="">— сыныбыңды таңда —</option>${grp}</select></label>
+    <label class="field" id="rgShW" style="display:none"><span>Ауысым</span><select class="input" id="rgSh"><option value="1">1-ауысым</option><option value="2">2-ауысым</option></select></label>
+    <label class="field"><span>Тегің мен атың</span><input class="input" id="rgName" placeholder="Мыс. Серікова Айым" autocomplete="name" maxlength="60"></label>
+    <button class="btn pri" id="rgBtn" style="width:100%;margin-top:16px;padding:15px">Тіркелу</button>
+    <p id="rgErr" class="sm" style="color:var(--bad);margin-top:10px"></p>` : '<p class="empty">Сыныптар тізімі әлі енгізілмеген. Әкімшіге хабарлас.</p>'}</div>`;
+  $('#rgBack').onclick = () => { T.mode = ''; renderTeacher(); };
+  if (!cl.length) return;
+  const sel = $('#rgCls'), err = t => $('#rgErr').textContent = t;
+  sel.onchange = () => { const c = cl.find(z => z.key === sel.value); $('#rgShW').style.display = c && c.needShift ? '' : 'none'; err(''); };
+  $('#rgName').oninput = () => err('');
+  $('#rgBtn').onclick = async () => {
+    const key = sel.value, name = $('#rgName').value.replace(/\s+/g, ' ').trim(), c = cl.find(z => z.key === key);
+    if (!c) return err('Сыныбыңды таңда.');
+    if (name.split(' ').length < 2 || name.length < 5) return err('Тегің мен атыңды толық жаз (мыс. Серікова Айым).');
+    if (!confirm(`${name}, ${c.cls} сынып. Дұрыс па?`)) return;
+    const b = $('#rgBtn'); b.disabled = true; b.innerHTML = '<div class="spinner" style="border-top-color:#fff"></div>';
+    try { T.me = await api('stRegister', { token:T.token, deviceId:getDevice(), key, name, shift: $('#rgSh').value }); T.mode = ''; if (T.me.cfg) applyCfg(T.me.cfg); toast('Тіркелдің ✓'); renderTeacher(); }
+    catch(e){ err(e.message); b.disabled = false; b.textContent = 'Тіркелу'; }
+  };
+}
 async function stCheck(){
   const body = $('#tBody');
   body.innerHTML = `<div class="card rise result"><div class="spinner" style="width:48px;height:48px;border-width:5px;margin:10px auto 18px"></div><h2 style="font-size:19px">Орналасуың тексерілуде…</h2><p class="mut" style="margin-top:6px">Бірнеше секунд күт</p></div>`;
@@ -689,7 +735,8 @@ async function stCheck(){
 }
 
 /* ===================== СЫНЫП ЖЕТЕКШІ: МЕНІҢ СЫНЫБЫМ ===================== */
-const C = { data:null, f:'all', showCode:false };
+const C = { data:null, f:'all' };
+const normNm = n => String(n || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 async function openClass(day){
   const body = $('#tBody');
   if (!C.data) body.innerHTML = `<div class="card rise" style="display:grid;place-items:center;padding:40px"><div class="spinner"></div></div>`;
@@ -697,7 +744,8 @@ async function openClass(day){
   catch(e){ toast(e.message, 5000); if (!C.data) renderTeacher(); }
 }
 function renderClass(){
-  const d = C.data, body = $('#tBody'), list = [...d.students].sort((a,b) => a.name.localeCompare(b.name,'kk'));
+  const d = C.data, body = $('#tBody'), all = [...d.students].sort((a,b) => a.name.localeCompare(b.name,'kk'));
+  const list = all.filter(x => x.status !== 'pending'), pend = all.filter(x => x.status === 'pending');
   const nLate = list.filter(x => d.late[x.id]).length;
   const shown = C.f === 'late' ? list.filter(x => d.late[x.id]) : list;
   const isToday = d.day === d.today;
@@ -710,27 +758,53 @@ function renderClass(){
         <button data-f="all" class="${C.f==='all'?'on':''}"><b>${list.length}</b><span>Барлық оқушы</span></button>
         <button data-f="late" class="${C.f==='late'?'on':''}"><b style="color:${nLate?'var(--warn)':'inherit'}">${nLate}</b><span>${isToday ? 'Бүгін кешіккен' : 'Кешіккен'}</span></button></div>
     </div>
+    ${pend.length ? `<div class="card rise" style="margin-top:14px;border:2px solid var(--warn)">
+      <h3 style="font-size:16px">🆕 Жаңа тіркелулер: ${pend.length}</h3>
+      <p class="mut sm" style="margin:4px 0 4px">Бұл оқушылар QR арқылы өздері тіркелді. Шынымен сіздің оқушыңыз болса — <b>растаңыз</b>. Өтірік не бөтен ат болса — <b>қабылдамаңыз</b> (оның кешігу белгілері де өшеді).</p>
+      ${pend.map(x => { const dup = list.find(z => z.cls === x.cls && normNm(z.name) === normNm(x.name)), rec = d.late[x.id]; return `<div class="stu">
+        <div class="nm"><b>${esc(x.name)}</b><span class="mut sm">${esc(x.cls)}${d.shiftChoice ? ' · ' + x.shift + '-ауысым' : ''}</span>
+          ${rec ? `<div style="margin-top:4px">${lateChip(rec)}</div>` : ''}
+          ${dup ? `<div class="sm" style="color:var(--warn);margin-top:4px">⚠️ Тізімде осы атты оқушы бар${dup.bound ? ' (телефоны тіркелген)' : ''}. Телефон ауыстырған болса — «Біріктіру».</div>` : ''}</div>
+        <div class="act">
+          ${dup ? `<button class="btn xs gold" data-mg="${esc(x.id)}" title="Бұрынғы жазбаға жаңа телефонды беру">⇄ Біріктіру</button>` : ''}
+          <button class="btn xs pri" data-ap="${esc(x.id)}">✓ Растау</button>
+          <button class="btn xs danger" data-rj="${esc(x.id)}" title="Қабылдамау">✕</button>
+        </div></div>`; }).join('')}
+    </div>` : ''}
     <div class="card rise" style="margin-top:14px;padding:8px 16px">
       ${shown.map(x => { const rec = d.late[x.id]; return `<div class="stu">
         <div class="nm"><b>${esc(x.name)}</b>${d.classes.length > 1 || d.shiftChoice ? `<span class="mut sm">${esc(x.cls)}${d.shiftChoice ? ' · ' + x.shift + '-ауысым' : ''}</span>` : ''}
-          ${rec ? `<div style="margin-top:4px">${lateChip(rec)}</div>` : ''}${C.showCode ? `<div class="mut sm" style="margin-top:4px">Код: <b class="num">${esc(x.code)}</b> · ${x.bound ? 'телефон тіркелген' : 'тіркелмеген'}</div>` : ''}</div>
+          ${rec ? `<div style="margin-top:4px">${lateChip(rec)}</div>` : ''}${x.bound ? '' : '<div class="mut" style="font-size:11px;margin-top:3px">телефонсыз</div>'}</div>
         <div class="act">
           ${rec ? (rec.src === 'teacher' ? `<button class="btn xs ghost" data-un="${esc(x.id)}" title="Белгіні алып тастау">↺</button>` : '')
             : `<button class="btn xs" style="background:var(--warnbg);color:var(--warn)" data-lt="${esc(x.id)}" title="Телефоны жоқ кешіккен оқушыны белгілеу">⏰ Кешікті</button>`}
-          <button class="btn xs ghost" data-mn="${esc(x.id)}" title="Өңдеу, код, телефон">⋯</button>
-        </div></div>`; }).join('') || `<p class="empty">${d.students.length ? (isToday ? '🎉 Бүгін ешкім кешікпеді' : '🎉 Бұл күні ешкім кешікпеген') : 'Сыныпта әлі оқушы жоқ. Төмендегі батырмамен тізімді енгізіңіз.'}</p>`}
+          <button class="btn xs ghost" data-mn="${esc(x.id)}" title="Өңдеу, телефон">⋯</button>
+        </div></div>`; }).join('') || `<p class="empty">${d.students.length ? (isToday ? '🎉 Бүгін ешкім кешікпеді' : '🎉 Бұл күні ешкім кешікпеген') : 'Әзірге расталған оқушы жоқ. Оқушылар кешіккенде QR арқылы өздері тіркеледі.'}</p>`}
     </div>
     <div class="row" style="margin-top:14px;justify-content:center">
-      <button class="btn pri" onclick="addStudentsDlg()">＋ Оқушыларды қосу</button>
-      ${d.students.length ? `<button class="btn ghost" onclick="C.showCode=!C.showCode;renderClass()">${C.showCode ? '🙈 Кодтарды жасыру' : '👁 Кодтарды көрсету'}</button>
-      <button class="btn gold" onclick="printSlips()">🖨 Кодтарды басып шығару</button>` : ''}
+      <button class="btn ghost" onclick="addStudentsDlg()">＋ Телефоны жоқ оқушыны қосу</button>
     </div>
-    <p class="mut sm" style="text-align:center;margin-top:12px">Әр оқушыға өз кодын жеке беріңіз. Уақытында келген оқушы ештеңе баспайды — тек кешіккенде кіреберістегі QR-ды сканерлеп, «КЕШІКТІМ» басады. Телефоны жоқ кешіккен оқушыны «⏰ Кешікті» батырмасымен өзіңіз белгілейсіз.</p>`;
+    <p class="mut sm" style="text-align:center;margin-top:12px">Оқушы кешіккенде кіреберістегі QR-ды сканерлейді; алғашқы рет сыныбын таңдап, аты-жөнін жазып тіркеледі — сіз оны осы жерде растайсыз не қабылдамайсыз. Уақытында келген оқушы ештеңе баспайды. Телефоны жоқ кешіккен оқушыны «⏰ Кешікті» батырмасымен өзіңіз белгілейсіз.</p>`;
   $('#cDay').onchange = e => { if (e.target.value) openClass(e.target.value); };
   $$('.mini button').forEach(b => b.onclick = () => { C.f = C.f === b.dataset.f ? 'all' : b.dataset.f; renderClass(); });
   $$('[data-lt]').forEach(b => b.onclick = () => lateDlg(b.dataset.lt));
   $$('[data-un]').forEach(b => b.onclick = () => stMark(b.dataset.un, 'unlate'));
   $$('[data-mn]').forEach(b => b.onclick = () => stMenu(b.dataset.mn));
+  $$('[data-ap]').forEach(b => b.onclick = () => stApprove(b.dataset.ap, false));
+  $$('[data-mg]').forEach(b => b.onclick = () => stApprove(b.dataset.mg, true));
+  $$('[data-rj]').forEach(b => b.onclick = () => stReject(b.dataset.rj));
+}
+async function stApprove(id, merge){
+  const x = stById(id);
+  if (merge && !confirm(`${x.name}: бұрынғы жазбасына жаңа телефоны беріледі (ескі телефоны өшеді). Біріктірілсін бе?`)) return;
+  try { await api('tApprove', { deviceId:getDevice(), id, merge: !!merge }); toast(merge ? 'Біріктірілді ✓' : 'Расталды ✓'); await openClass(); }
+  catch(e){ toast(e.message, 5000); }
+}
+async function stReject(id){
+  const x = stById(id);
+  if (!confirm(`«${x.name}» тіркелуі қабылданбасын ба? Оның кешігу белгілері де өшеді.`)) return;
+  try { await api('tReject', { deviceId:getDevice(), id }); toast('Қабылданбады'); await openClass(); }
+  catch(e){ toast(e.message, 5000); }
 }
 const stById = id => C.data.students.find(x => x.id === id);
 async function stMark(id, kind, time){
@@ -748,7 +822,7 @@ function lateDlg(id){
 function stMenu(id){
   const x = stById(id), d = C.data;
   const m = modal(`<h3>${esc(x.name)}</h3>
-    <div class="mut sm" style="margin-top:4px">Код: <b class="num" style="font-size:18px;letter-spacing:.15em;color:var(--navy)">${esc(x.code)}</b> · ${x.bound ? '📱 телефон тіркелген' : 'телефон тіркелмеген'}</div>
+    <div class="mut sm" style="margin-top:4px">${x.bound ? '📱 Телефоны тіркелген' : 'Телефонсыз (жетекші белгілейді)'}</div>
     <label class="field"><span>Аты-жөні</span><input class="input" id="sName" value="${esc(x.name)}"></label>
     <div class="formgrid">
       ${d.classes.length > 1 ? `<label class="field"><span>Сынып</span><select class="input" id="sCls">${d.classes.map(c => `<option ${c===x.cls?'selected':''}>${esc(c)}</option>`).join('')}</select></label>` : ''}
@@ -764,13 +838,13 @@ function stMenu(id){
     catch(e){ toast(e.message); }
   };
   const rst = m.querySelector('[data-rst]');
-  if (rst) rst.onclick = async () => { if (!confirm('Телефонын босату керек пе? Оқушы жаңа телефоннан кодын қайта енгізеді.')) return; try { await api('tResetStudent', { deviceId:getDevice(), id }); m.remove(); toast('Босатылды'); openClass(); } catch(e){ toast(e.message); } };
+  if (rst) rst.onclick = async () => { if (!confirm('Телефонын босату керек пе? Оқушы жаңа телефоннан қайта тіркеледі, сіз «Біріктіру» арқылы растайсыз.')) return; try { await api('tResetStudent', { deviceId:getDevice(), id }); m.remove(); toast('Босатылды'); openClass(); } catch(e){ toast(e.message); } };
   m.querySelector('[data-del]').onclick = async () => { if (!confirm(`${x.name} тізімнен өшірілсін бе?`)) return; try { await api('tDelStudent', { deviceId:getDevice(), id }); m.remove(); toast('Өшірілді'); openClass(); } catch(e){ toast(e.message); } };
 }
 function addStudentsDlg(){
   const d = C.data;
-  const m = modal(`<h3>＋ Оқушыларды қосу</h3>
-    <p class="mut sm" style="margin-top:6px">Әр жолға бір оқушының аты-жөні. Excel-ден не Kundelik-тен бағанды көшіріп қоюға болады. Әр оқушыға 6 таңбалы код автоматты түрде беріледі.</p>
+  const m = modal(`<h3>＋ Телефоны жоқ оқушылар</h3>
+    <p class="mut sm" style="margin-top:6px">Телефоны бар оқушылар QR арқылы өздері тіркеледі. Мұнда тек телефоны жоқ оқушыларды қосыңыз — олар кешіккенде «⏰ Кешікті» арқылы өзіңіз белгілейсіз. Әр жолға бір аты-жөні.</p>
     <div class="formgrid">
       ${d.classes.length > 1 ? `<label class="field"><span>Сынып</span><select class="input" id="aCls">${d.classes.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
       ${d.shiftChoice ? `<label class="field"><span>Ауысым</span><select class="input" id="aSh"><option value="1">1-ауысым</option><option value="2">2-ауысым</option></select></label>` : ''}
@@ -786,18 +860,11 @@ function addStudentsDlg(){
     const list = names(); if (!list.length) return toast('Тізім бос');
     const b = m.querySelector('[data-ok]'); b.disabled = true;
     try { const r = await api('tAddStudents', { deviceId:getDevice(), names:list, cls: m.querySelector('#aCls')?.value || d.classes[0], shift: m.querySelector('#aSh')?.value || '' });
-      m.remove(); toast(`${r.added} оқушы қосылды ✓` + (r.skipped ? ` (${r.skipped} қайталанған өткізілді)` : '')); C.showCode = true; openClass(); }
+      m.remove(); toast(`${r.added} оқушы қосылды ✓` + (r.skipped ? ` (${r.skipped} қайталанған өткізілді)` : '')); openClass(); }
     catch(e){ toast(e.message); b.disabled = false; }
   };
   ta.focus();
 }
-function printSlips(){
-  const list = [...C.data.students].sort((a,b) => a.name.localeCompare(b.name,'kk'));
-  $('#slips').innerHTML = list.map(x => `<div class="stslip"><b>${esc(x.name)}</b><div class="mut sm">${esc(x.cls)} сынып</div><div class="pin-v">${esc(x.code)}</div><div class="mut" style="font-size:10.5px">Сабаққа кешіксең: кіреберістегі QR-ды сканерле → алғашқы рет осы кодты енгіз → «КЕШІКТІМ». Уақытында келсең — ештеңе баспайсың. Кодыңды ешкімге берме.</div></div>`).join('');
-  document.body.classList.add('slip-mode');
-  setTimeout(() => { window.print(); document.body.classList.remove('slip-mode'); }, 200);
-}
-
 /* ===================== ӘКІМШІ: КЕШІККЕН ОҚУШЫЛАР ===================== */
 const S = { data:null, f:'all', shift:'all', lang:'all', open:{} };
 async function loadStudents(quiet){
@@ -815,6 +882,7 @@ function stClasses(rows){
   rows.forEach(r => { const k = r.x.tid + '|' + r.x.cls; (g[k] = g[k] || { key:k, cls:r.x.cls, t:r.t, rows:[] }).rows.push(r); });
   return Object.values(g).sort((a,b) => a.cls.localeCompare(b.cls, 'kk', { numeric:true }));
 }
+const pendTag = x => x.status === 'pending' ? ' <span class="chip c-mut" style="font-size:10.5px" title="Сынып жетекші әлі растамаған">расталмаған</span>' : '';
 const sortLate = (a,b) => a.x.cls.localeCompare(b.x.cls,'kk',{numeric:true}) || a.rec.time.localeCompare(b.rec.time) || a.x.name.localeCompare(b.x.name,'kk');
 function renderStudentsA(){
   const d = S.data, rows = stRows(), late = rows.filter(r => r.rec), cls = stClasses(rows), lateCls = cls.filter(c => c.rows.some(r => r.rec));
@@ -839,20 +907,21 @@ function renderStudentsA(){
       return `<tr class="cls ${open?'open':''}" data-k="${esc(c.key)}" title="Басып, оқушылар тізімін ашу"><td><b>${esc(c.cls)}</b></td><td>${esc(c.t.name)}</td><td class="num">${c.rows.length}</td>
         <td>${lt.length ? `<span class="chip c-warn">${lt.length}</span>` : '<span class="mut">0</span>'}</td><td class="num sm">${lt.length ? fmtMin(lt.reduce((a,r)=>a+r.rec.late,0)) : '—'}</td>
         <td class="sm">${lt.slice(0,3).map(r => esc(r.x.name.split(' ').slice(0,2).join(' '))).join(', ')}${lt.length > 3 ? ` <span class="mut">+${lt.length-3}</span>` : ''}</td></tr>` +
-        (open ? [...c.rows].sort((a,b) => (!!b.rec - !!a.rec) || a.x.name.localeCompare(b.x.name,'kk')).map(r => `<tr class="sub"><td colspan="3">${esc(r.x.name)}</td><td colspan="3">${lateChip(r.rec)}</td></tr>`).join('') : '');
+        (open ? [...c.rows].sort((a,b) => (!!b.rec - !!a.rec) || a.x.name.localeCompare(b.x.name,'kk')).map(r => `<tr class="sub"><td colspan="3">${esc(r.x.name)}${pendTag(r.x)}</td><td colspan="3">${lateChip(r.rec)}</td></tr>`).join('') : '');
     };
     $('#sBody').innerHTML = byLangG(cls, c => c.t.lang, 6, line, g => `${g.length} сынып · ${g.reduce((a,c)=>a+c.rows.length,0)} оқушы`)
-      || '<tr><td colspan="6" class="empty">Оқушылар тізімі әлі енгізілмеген. Сынып жетекшілер өз беттеріндегі «Менің сыныбым» бөлімінен енгізеді.</td></tr>';
+      || '<tr><td colspan="6" class="empty">Әзірге тіркелген оқушы жоқ. Оқушылар кешіккенде QR арқылы өздері тіркеледі.</td></tr>';
     $$('#sBody tr.cls').forEach(tr => tr.onclick = () => { S.open[tr.dataset.k] = !S.open[tr.dataset.k]; renderStudentsA(); });
   } else {
     $('#sHead').innerHTML = '<tr><th>Оқушы</th><th>Сынып</th><th>Сынып жетекші</th><th>Келген уақыты</th><th>Кешігу</th><th>Белгілеген</th></tr>';
-    $('#sBody').innerHTML = byLangG([...late].sort(sortLate), r => r.t.lang, 6, r => `<tr><td><b>${esc(r.x.name)}</b></td><td>${esc(r.x.cls)}</td><td>${esc(r.t.name)}</td><td class="num">${esc(r.rec.time)}</td><td><span class="chip c-warn">${fmtMin(r.rec.late)}</span></td><td class="mut sm">${r.rec.by ? esc(r.rec.by) : 'Өзі (QR)'}</td></tr>`, g => `${g.length} оқушы`)
+    $('#sBody').innerHTML = byLangG([...late].sort(sortLate), r => r.t.lang, 6, r => `<tr><td><b>${esc(r.x.name)}</b>${pendTag(r.x)}</td><td>${esc(r.x.cls)}</td><td>${esc(r.t.name)}</td><td class="num">${esc(r.rec.time)}</td><td><span class="chip c-warn">${fmtMin(r.rec.late)}</span></td><td class="mut sm">${r.rec.by ? esc(r.rec.by) : 'Өзі (QR)'}</td></tr>`, g => `${g.length} оқушы`)
       || '<tr><td colspan="6" class="empty">🎉 Бұл күні ешкім кешікпеген</td></tr>';
   }
   renderPeriod();
-  const miss = d.teachers.filter(t => !t.has && (S.shift === 'all' || String(t.shift).split(',').includes(S.shift)) && inLang(t, S.lang));
-  $('#sMissing').innerHTML = miss.length ? `<h3 style="font-size:15px">⚠️ Оқушылар тізімін әлі енгізбеген сынып жетекшілер: ${miss.length}</h3><p class="mut sm" style="margin:6px 0 10px">Олардың оқушылары кешіккенде тіркеле алмайды.</p><div class="mut sm">${miss.map(t => `${esc(t.name)} (${esc(t.cls)})`).join(' · ')}</div>`
-    : `<p class="sm" style="color:var(--ok)">✅ Барлық сынып жетекшілер оқушылар тізімін енгізген.</p>`;
+  const TP = {}; rows.filter(r => r.x.status === 'pending').forEach(r => { (TP[r.x.tid] = TP[r.x.tid] || { t:r.t, n:0 }).n++; });
+  const pl = Object.values(TP).sort((a,b) => b.n - a.n), pn = pl.reduce((a,p) => a + p.n, 0);
+  $('#sMissing').innerHTML = pn ? `<h3 style="font-size:15px">⏳ Сынып жетекші әлі растамаған тіркелулер: ${pn}</h3><p class="mut sm" style="margin:6px 0 10px">Оқушылар өздері тіркелді; жетекшілер «Менің сыныбым» бөлімінде растауы не қабылдамауы керек.</p><div class="mut sm">${pl.map(p => `${esc(p.t.name)} — ${p.n}`).join(' · ')}</div>`
+    : `<p class="sm" style="color:var(--ok)">✅ Барлық оқушы тіркелулері сынып жетекшілер тарапынан тексерілген.</p>`;
 }
 // Кезең бойынша: жиі кешігетін оқушылар
 function periodRows(){
