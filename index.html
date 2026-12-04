@@ -266,7 +266,7 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
       </div>
       <nav class="tabs" id="aTabs">
         <button data-t="day" class="on">📋 Күндік бақылау</button>
-        <button data-t="students">👨‍🎓 Оқушылар</button>
+        <button data-t="students">⏰ Кешіккен оқушылар</button>
         <button data-t="report">📊 Есеп</button>
         <button data-t="bad">🚨 Күдікті әрекеттер <span id="badCount"></span></button>
         <button data-t="teachers">👩‍🏫 Мұғалімдер</button>
@@ -306,12 +306,18 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
           <span class="mut sm" id="sUpd"></span>
           <button class="btn ghost xs" onclick="loadStudents()">↻ Жаңарту</button>
           <button class="btn ghost xs" onclick="stExcel()">⬇ Excel</button>
-          <button class="btn ghost xs" onclick="printView('Оқушылардың келуі: '+fmtDate(S.data.day))">🖨 Басып шығару</button>
+          <button class="btn ghost xs" onclick="printView('Кешіккен оқушылар: '+fmtDate(S.data.day))">🖨 Басып шығару</button>
         </div>
         <div class="stats" id="sStats"></div>
         <div id="sFbar"></div>
         <div class="card scroll" style="padding:8px 12px">
           <table><thead id="sHead"></thead><tbody id="sBody"></tbody></table>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="toolbar" style="margin-bottom:8px"><h3 style="font-size:16px">📊 Жиі кешігетін оқушылар</h3><div class="grow"></div>
+            <input type="date" id="spFrom" class="input" style="width:auto"> — <input type="date" id="spTo" class="input" style="width:auto"></div>
+          <p class="mut sm" id="spInfo" style="margin-bottom:8px"></p>
+          <div class="scroll"><table><thead><tr><th>Оқушы</th><th>Сынып</th><th>Сынып жетекші</th><th>Кешігу саны</th><th>Жалпы</th><th>Соңғы күндері</th></tr></thead><tbody id="spBody"></tbody></table></div>
         </div>
         <div class="card noprint" id="sMissing" style="margin-top:16px"></div>
       </section>
@@ -406,7 +412,7 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
               <div><span>2</span>Алғашқы рет — әкімшіден алған 6 таңбалы PIN-кодты енгізеді (телефон байланады).</div>
               <div><span>3</span>«КЕЛДІМ» батырмасын басып, геолокацияға рұқсат береді.</div>
               <div><span>4</span>Мұғалім кетерде тағы да QR-ды сканерлеп, «КЕТЕМІН» батырмасын басады.</div>
-              <div><span>5</span>Оқушыларға кодты сынып жетекші «Менің сыныбым» бөлімінен береді. Оқушы тек «КЕЛДІМ» басады.</div>
+              <div><span>5</span>Оқушыларға кодты сынып жетекші «Менің сыныбым» бөлімінен береді. Уақытында келген оқушы ештеңе баспайды, кешіккенде ғана QR-ды сканерлеп «КЕШІКТІМ» басады.</div>
             </div>
           </div>
         </div>
@@ -418,12 +424,12 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
 <!-- ======================= QR ПЛАКАТ ======================= -->
 <div id="poster">
   <img class="p-logo" src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" alt="">
-  <h1>Оқушылар мен ұстаздар,<br><em>мектепке келгенде</em><br>сканерлеңіз!</h1>
+  <h1>Ұстаздар — келгенде және кетерде,<br><em>оқушылар — кешіккенде</em><br>сканерлеңіз!</h1>
   <div class="p-qr" id="posterQr"></div>
   <div class="p-steps">
     <div><b>1</b>Телефон камерасын QR-кодқа бағыттаңыз</div>
     <div><b>2</b>Алғашқы рет — 6 таңбалы кодты енгізіңіз (оқушыға — сынып жетекшіден)</div>
-    <div><b>3</b>«КЕЛДІМ» батырмасын басыңыз — белгі тек мектеп ішінде қойылады</div>
+    <div><b>3</b>Батырманы басыңыз — белгі тек мектеп ішінде қойылады</div>
   </div>
   <div class="p-foot"><span class="sname">Smart Білім мектебі</span> · <span class="saddr">Батыс-2, 50Н</span></div>
 </div>
@@ -553,7 +559,7 @@ function renderTeacher(){
       : `<div style="margin-top:18px">${scanInline()}</div>`}
     </div>
     <div class="card rise" style="margin-top:16px;animation-delay:.05s">
-      <div class="row"><div style="font-size:30px">👨‍🎓</div><div class="grow"><h3 style="font-size:16px">Менің сыныбым</h3><div class="mut sm">Оқушылардың таңертеңгі келуі, себептері, кодтары</div></div>
+      <div class="row"><div style="font-size:30px">👨‍🎓</div><div class="grow"><h3 style="font-size:16px">Менің сыныбым</h3><div class="mut sm">Кешіккен оқушылар, оқушылар тізімі мен кодтары</div></div>
       <button class="btn pri" onclick="openClass()">Ашу</button></div>
     </div>
     <div class="card rise" style="margin-top:16px;animation-delay:.08s">
@@ -638,52 +644,34 @@ function tError(msg, retry){
   </div>`;
 }
 
-/* ===================== ОҚУШЫ ===================== */
-// Оқушының күйі: in / late / sick / excused / unexcused / unknown (белгісіз) / wait (сабақ әлі басталмады)
-const ST_K = {
-  in:        ['Келді', 'c-ok'],
-  late:      ['Кешікті', 'c-warn'],
-  sick:      ['Ауырады', 'c-info'],
-  excused:   ['Себепті', 'c-info'],
-  unexcused: ['Себепсіз', 'c-bad'],
-  unknown:   ['Белгісіз', 'c-bad'],
-  wait:      ['Күтілуде', 'c-mut'],
-};
-function stStart(stc, shift){ return toMin(shift === '2' ? stc.st2 : stc.st1); }
-function stStatus(x, d){
-  const rec = d.arr[x.id], st = stStart(d.stc, x.shift), g = d.stc.stGrace || 0;
-  if (rec){
-    const late = rec.time ? toMin(rec.time) - st : 0;
-    return { k: late > g ? 'late' : 'in', time: rec.time, late: late > g ? late : 0, src: rec.src, by: rec.by };
-  }
-  if (d.abs[x.id]) return { k: d.abs[x.id].kind, note: d.abs[x.id].note, by: d.abs[x.id].by };
-  if (d.day === d.today && d.nowMin <= st + g) return { k: 'wait' };
-  return { k: 'unknown' };
+/* ===================== ОҚУШЫ (тек кешіккенде) ===================== */
+function stStartOf(stc, shift){ return toMin(shift === '2' ? stc.st2 : stc.st1); }
+function lateChip(rec){
+  if (!rec) return '<span class="chip c-ok">Кешікпеген</span>';
+  return `<span class="chip c-warn">Кешікті ${esc(rec.time)}${rec.late ? ' (+' + fmtMin(rec.late) + ')' : ''}</span>${rec.src === 'teacher' ? '<div class="mut" style="font-size:11px;margin-top:3px">жетекші белгіледі</div>' : ''}`;
 }
-function stChip(s){
-  const [l, c] = ST_K[s.k];
-  if (s.k === 'in' || s.k === 'late') return `<span class="chip ${c}">${l}${s.time ? ' ' + esc(s.time) : ''}${s.late ? ' (+' + fmtMin(s.late) + ')' : ''}</span>${s.src === 'teacher' ? '<div class="mut" style="font-size:11px;margin-top:3px">жетекші белгіледі</div>' : ''}`;
-  return `<span class="chip ${c}">${l}</span>${s.note ? `<div class="mut" style="font-size:12px;margin-top:3px">${esc(s.note)}</div>` : ''}`;
-}
-function renderStudent(){
+function renderStudent(note){
   const m = T.me, x = m.student, body = $('#tBody');
-  const start = x.shift === '2' ? m.stc.st2 : m.stc.st1;
+  const startS = x.shift === '2' ? m.stc.st2 : m.stc.st1, start = toMin(startS);
   const head = `<div class="who"><div class="avatar">${esc(initials(x.name))}</div>
     <div class="grow"><h2>${esc(x.name)}</h2><div class="mut sm">${esc(x.cls)} сынып оқушысы${x.teacher ? ' · жетекшісі ' + esc(x.teacher) : ''}</div></div></div>`;
-  if (m.arrived){
-    const late = m.arrived.time ? toMin(m.arrived.time) - toMin(start) : 0;
+  if (m.lateRec){
     body.innerHTML = `<div class="card rise" style="margin-bottom:16px">${head}</div>
       <div class="card rise result">
-      <div class="check" style="background:linear-gradient(135deg,#3ddc8f,#11935a)">✓</div>
-      <h2 style="font-size:22px">Бүгін келгенің белгіленді</h2>
-      <div class="h" style="font-size:44px;font-weight:900;margin:8px 0;color:var(--navy)">${esc(m.arrived.time || '✓')}</div>
-      ${late > (m.stc.stGrace || 0) ? `<span class="chip c-warn">Сабақ ${esc(start)}-де басталды: ${fmtMin(late)} кешіктің</span>` : `<span class="chip c-ok">Уақытында ✓</span>`}
-      <p class="mut sm" style="margin-top:16px">Сабағың сәтті өтсін! 📚</p></div>`;
+      <div class="check" style="background:linear-gradient(135deg,#ffd36b,#e09a00)">⏰</div>
+      <h2 style="font-size:22px">Кешігуің тіркелді</h2>
+      <div class="h" style="font-size:44px;font-weight:900;margin:8px 0;color:var(--navy)">${esc(m.lateRec.time)}</div>
+      <span class="chip c-warn">Сабақ ${esc(startS)}-де басталды · ${fmtMin(m.lateRec.late)} кешіктің</span>
+      <p class="mut sm" style="margin-top:16px">Сабаққа тез бар. Ертең уақытында кел! 🙂</p></div>`;
     return;
   }
+  const before = nowMin() <= start + (m.stc.stGrace || 0);
   body.innerHTML = `<div class="card rise">${head}
-    <div style="margin-top:12px"><span class="chip c-mut">Сабақ басталады: ${esc(start)}</span></div>
-    ${tokenAlive() ? `<div class="big-wrap"><button class="big in" id="stBtn">КЕЛДІМ<small>мектепке келдім</small></button></div>`
+    <div style="margin-top:12px"><span class="chip c-mut">Сабақ басталады: ${esc(startS)}</span></div>
+    ${note ? `<div class="card" style="box-shadow:none;background:var(--okbg);margin-top:14px">${note}</div>` : ''}
+    ${before
+      ? `<div class="result" style="padding:22px 6px 4px"><div style="font-size:46px">✅</div><h2 style="font-size:19px;margin-top:8px">Сен уақытында келдің</h2><p class="mut" style="margin-top:6px">Ештеңе басудың қажеті жоқ. QR-ды тек сабаққа кешіккенде сканерлейсің.</p></div>`
+      : tokenAlive() ? `<p class="mut" style="margin-top:14px">Сабақ басталып кетті. Кешіккеніңді белгіле:</p><div class="big-wrap"><button class="big out" id="stBtn">КЕШІКТІМ<small>сабаққа кешіктім</small></button></div>`
       : `<div style="margin-top:18px">${scanInline()}</div>`}
   </div>`;
   if ($('#stBtn')) $('#stBtn').onclick = stCheck;
@@ -696,13 +684,12 @@ async function stCheck(){
     const r = await api('check', { deviceId:getDevice(), token:T.token, type:'in', lat:c.latitude, lng:c.longitude, acc:c.accuracy });
     T.me = r; T.token = ''; history.replaceState(null, '', location.pathname);
     try { navigator.vibrate?.(80); } catch(_){}
-    renderStudent();
+    renderStudent(r.result && r.result.notLate ? 'Сабақ әлі басталмаған — сен кешікпедің, ештеңе жазылмады.' : '');
   } catch(e){ tError(e.message, true); }
 }
 
 /* ===================== СЫНЫП ЖЕТЕКШІ: МЕНІҢ СЫНЫБЫМ ===================== */
 const C = { data:null, f:'all', showCode:false };
-const ABSENT = ['sick','excused','unexcused','unknown'];
 async function openClass(day){
   const body = $('#tBody');
   if (!C.data) body.innerHTML = `<div class="card rise" style="display:grid;place-items:center;padding:40px"><div class="spinner"></div></div>`;
@@ -711,60 +698,52 @@ async function openClass(day){
 }
 function renderClass(){
   const d = C.data, body = $('#tBody'), list = [...d.students].sort((a,b) => a.name.localeCompare(b.name,'kk'));
-  const rows = list.map(x => ({ x, s: stStatus(x, d) }));
-  const F = { all:()=>true, came:r=>['in','late'].includes(r.s.k), late:r=>r.s.k==='late', absent:r=>ABSENT.includes(r.s.k) };
-  const tiles = [['all','Барлығы'], ['came','Келді'], ['late','Кешікті'], ['absent','Келмеді']];
-  const unknown = rows.filter(r => r.s.k === 'unknown').length;
-  const shown = rows.filter(F[C.f]);
+  const nLate = list.filter(x => d.late[x.id]).length;
+  const shown = C.f === 'late' ? list.filter(x => d.late[x.id]) : list;
   const isToday = d.day === d.today;
   body.innerHTML = `<div class="card rise">
       <div class="row"><button class="btn ghost xs" onclick="C.data=null;C.f='all';renderTeacher()">← Артқа</button><div class="grow"></div>
         <input type="date" id="cDay" class="input" style="width:auto;padding:7px 10px" max="${d.today}" value="${d.day}"></div>
       <h2 style="font-size:20px;margin-top:14px">👨‍🎓 ${esc(d.classes.join(', '))} сыныбы</h2>
       <div class="mut sm">${isToday ? 'Бүгін' : fmtDate(d.day)} · сабақ ${esc(d.stc.st1)}${d.shiftChoice ? ' / ' + esc(d.stc.st2) : ''}-де басталады</div>
-      <div class="mini">${tiles.map(([k,l]) => `<button data-f="${k}" class="${C.f===k?'on':''}"><b>${rows.filter(F[k]).length}</b><span>${l}</span></button>`).join('')}</div>
-      ${unknown ? `<p class="sm" style="margin-top:12px;color:var(--bad)">⚠️ ${unknown} оқушының келмеу себебі белгісіз — «Себеп» батырмасымен белгілеңіз.</p>` : ''}
+      <div class="mini" style="grid-template-columns:1fr 1fr">
+        <button data-f="all" class="${C.f==='all'?'on':''}"><b>${list.length}</b><span>Барлық оқушы</span></button>
+        <button data-f="late" class="${C.f==='late'?'on':''}"><b style="color:${nLate?'var(--warn)':'inherit'}">${nLate}</b><span>${isToday ? 'Бүгін кешіккен' : 'Кешіккен'}</span></button></div>
     </div>
     <div class="card rise" style="margin-top:14px;padding:8px 16px">
-      ${shown.map(({x,s}) => `<div class="stu">
+      ${shown.map(x => { const rec = d.late[x.id]; return `<div class="stu">
         <div class="nm"><b>${esc(x.name)}</b>${d.classes.length > 1 || d.shiftChoice ? `<span class="mut sm">${esc(x.cls)}${d.shiftChoice ? ' · ' + x.shift + '-ауысым' : ''}</span>` : ''}
-          <div style="margin-top:4px">${stChip(s)}</div>${C.showCode ? `<div class="mut sm" style="margin-top:4px">Код: <b class="num">${esc(x.code)}</b> · ${x.bound ? 'телефон тіркелген' : 'тіркелмеген'}</div>` : ''}</div>
+          ${rec ? `<div style="margin-top:4px">${lateChip(rec)}</div>` : ''}${C.showCode ? `<div class="mut sm" style="margin-top:4px">Код: <b class="num">${esc(x.code)}</b> · ${x.bound ? 'телефон тіркелген' : 'тіркелмеген'}</div>` : ''}</div>
         <div class="act">
-          ${s.k === 'in' || s.k === 'late' ? (s.src === 'teacher' ? `<button class="btn xs ghost" data-un="${esc(x.id)}" title="Белгіні алып тастау">↺</button>` : '')
-            : `<button class="btn xs" style="background:var(--okbg);color:var(--ok)" data-in="${esc(x.id)}">✓ Келді</button><button class="btn xs ghost" data-rs="${esc(x.id)}">Себеп</button>`}
+          ${rec ? (rec.src === 'teacher' ? `<button class="btn xs ghost" data-un="${esc(x.id)}" title="Белгіні алып тастау">↺</button>` : '')
+            : `<button class="btn xs" style="background:var(--warnbg);color:var(--warn)" data-lt="${esc(x.id)}" title="Телефоны жоқ кешіккен оқушыны белгілеу">⏰ Кешікті</button>`}
           <button class="btn xs ghost" data-mn="${esc(x.id)}" title="Өңдеу, код, телефон">⋯</button>
-        </div></div>`).join('') || `<p class="empty">${d.students.length ? 'Бұл топта ешкім жоқ' : 'Сыныпта әлі оқушы жоқ. Төмендегі батырмамен тізімді енгізіңіз.'}</p>`}
+        </div></div>`; }).join('') || `<p class="empty">${d.students.length ? (isToday ? '🎉 Бүгін ешкім кешікпеді' : '🎉 Бұл күні ешкім кешікпеген') : 'Сыныпта әлі оқушы жоқ. Төмендегі батырмамен тізімді енгізіңіз.'}</p>`}
     </div>
     <div class="row" style="margin-top:14px;justify-content:center">
       <button class="btn pri" onclick="addStudentsDlg()">＋ Оқушыларды қосу</button>
       ${d.students.length ? `<button class="btn ghost" onclick="C.showCode=!C.showCode;renderClass()">${C.showCode ? '🙈 Кодтарды жасыру' : '👁 Кодтарды көрсету'}</button>
       <button class="btn gold" onclick="printSlips()">🖨 Кодтарды басып шығару</button>` : ''}
     </div>
-    <p class="mut sm" style="text-align:center;margin-top:12px">Әр оқушыға өз кодын жеке беріңіз. Оқушы кіреберістегі QR-ды сканерлеп, кодын бір рет енгізеді. Телефоны жоқ оқушыны «✓ Келді» батырмасымен өзіңіз белгілейсіз.</p>`;
+    <p class="mut sm" style="text-align:center;margin-top:12px">Әр оқушыға өз кодын жеке беріңіз. Уақытында келген оқушы ештеңе баспайды — тек кешіккенде кіреберістегі QR-ды сканерлеп, «КЕШІКТІМ» басады. Телефоны жоқ кешіккен оқушыны «⏰ Кешікті» батырмасымен өзіңіз белгілейсіз.</p>`;
   $('#cDay').onchange = e => { if (e.target.value) openClass(e.target.value); };
   $$('.mini button').forEach(b => b.onclick = () => { C.f = C.f === b.dataset.f ? 'all' : b.dataset.f; renderClass(); });
-  $$('[data-in]').forEach(b => b.onclick = () => stMark(b.dataset.in, 'in'));
-  $$('[data-un]').forEach(b => b.onclick = () => stMark(b.dataset.un, 'unin'));
-  $$('[data-rs]').forEach(b => b.onclick = () => reasonDlg(b.dataset.rs));
+  $$('[data-lt]').forEach(b => b.onclick = () => lateDlg(b.dataset.lt));
+  $$('[data-un]').forEach(b => b.onclick = () => stMark(b.dataset.un, 'unlate'));
   $$('[data-mn]').forEach(b => b.onclick = () => stMenu(b.dataset.mn));
 }
 const stById = id => C.data.students.find(x => x.id === id);
-async function stMark(id, kind, note){
-  try { await api('tMark', { deviceId:getDevice(), id, kind, note: note || '', day: C.data.day }); await openClass(); }
+async function stMark(id, kind, time){
+  try { await api('tMark', { deviceId:getDevice(), id, kind, time: time || '', day: C.data.day }); await openClass(); }
   catch(e){ toast(e.message, 5000); }
 }
-function reasonDlg(id){
-  const x = stById(id), cur = C.data.abs[id];
-  let kind = cur ? cur.kind : '';
-  const m = modal(`<h3>Келмеу себебі</h3><p class="mut sm" style="margin-top:4px">${esc(x.name)} · ${fmtDate(C.data.day)}</p>
-    <div class="kinds">${[['sick','🤒 Ауырады','анықтама / ата-ана хабарлады'],['excused','📄 Себепті','өтініш, жарыс, отбасылық жағдай'],['unexcused','❌ Себепсіз','себебі жоқ / хабарласпады']].map(([k,l,h]) =>
-      `<button data-k="${k}" class="${kind===k?'on':''}">${l}<div class="mut sm" style="font-weight:400">${h}</div></button>`).join('')}</div>
-    <label class="field"><span>Түсініктеме (міндетті емес)</span><input class="input" id="rNote" maxlength="300" value="${esc(cur ? cur.note : '')}" placeholder="мыс. анықтама 05.12 дейін"></label>
-    <div class="row" style="margin-top:18px">${cur ? '<button class="btn danger xs" data-clr>Себепті өшіру</button>' : ''}<div class="grow"></div><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Сақтау</button></div>`);
-  m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; m.querySelectorAll('[data-k]').forEach(z => z.classList.toggle('on', z === b)); });
+function lateDlg(id){
+  const x = stById(id), d = C.data, isToday = d.day === d.today, p = tzParts();
+  const m = modal(`<h3>⏰ Кешіккен оқушы</h3><p class="mut sm" style="margin-top:4px">${esc(x.name)} · ${fmtDate(d.day)} · сабақ ${esc(x.shift === '2' ? d.stc.st2 : d.stc.st1)}-де басталады</p>
+    <label class="field"><span>Келген уақыты</span><input class="input" id="ltTime" type="time" value="${isToday ? pad(p.h) + ':' + pad(p.mi) : ''}"></label>
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Белгілеу</button></div>`);
   m.querySelector('[data-x]').onclick = () => m.remove();
-  const clr = m.querySelector('[data-clr]'); if (clr) clr.onclick = () => { m.remove(); stMark(id, 'clear'); };
-  m.querySelector('[data-ok]').onclick = () => { if (!kind) return toast('Себептің түрін таңдаңыз'); const note = m.querySelector('#rNote').value; m.remove(); stMark(id, kind, note); };
+  m.querySelector('[data-ok]').onclick = () => { const t = m.querySelector('#ltTime').value; if (!t) return toast('Келген уақытын жазыңыз'); m.remove(); stMark(id, 'late', t); };
 }
 function stMenu(id){
   const x = stById(id), d = C.data;
@@ -814,31 +793,21 @@ function addStudentsDlg(){
 }
 function printSlips(){
   const list = [...C.data.students].sort((a,b) => a.name.localeCompare(b.name,'kk'));
-  $('#slips').innerHTML = list.map(x => `<div class="stslip"><b>${esc(x.name)}</b><div class="mut sm">${esc(x.cls)} сынып</div><div class="pin-v">${esc(x.code)}</div><div class="mut" style="font-size:10.5px">Мектепке келгенде кіреберістегі QR-ды сканерле → алғашқы рет осы кодты енгіз → «КЕЛДІМ». Кодыңды ешкімге берме.</div></div>`).join('');
+  $('#slips').innerHTML = list.map(x => `<div class="stslip"><b>${esc(x.name)}</b><div class="mut sm">${esc(x.cls)} сынып</div><div class="pin-v">${esc(x.code)}</div><div class="mut" style="font-size:10.5px">Сабаққа кешіксең: кіреберістегі QR-ды сканерле → алғашқы рет осы кодты енгіз → «КЕШІКТІМ». Уақытында келсең — ештеңе баспайсың. Кодыңды ешкімге берме.</div></div>`).join('');
   document.body.classList.add('slip-mode');
   setTimeout(() => { window.print(); document.body.classList.remove('slip-mode'); }, 200);
 }
 
-/* ===================== ӘКІМШІ: ОҚУШЫЛАР ===================== */
+/* ===================== ӘКІМШІ: КЕШІККЕН ОҚУШЫЛАР ===================== */
 const S = { data:null, f:'all', shift:'all', lang:'all', open:{} };
 async function loadStudents(quiet){
   if (!quiet) $('#sUpd').innerHTML = '<span class="spinner" style="display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:middle"></span>';
-  try { S.data = await api('adminStudents', { auth:A.auth, day:$('#sDay').value }); renderStudentsA(); $('#sUpd').textContent = 'Жаңартылды ' + tzParts().h + ':' + pad(tzParts().mi); }
+  try { S.data = await api('adminStudents', { auth:A.auth, day:$('#sDay').value, from:$('#spFrom').value, to:$('#spTo').value }); renderStudentsA(); $('#sUpd').textContent = 'Жаңартылды ' + tzParts().h + ':' + pad(tzParts().mi); }
   catch(e){ $('#sUpd').textContent = ''; toast(e.message, 6000); }
 }
-const ST_TILES = [
-  ['all',       '👨‍🎓', 'Барлық оқушы', 'var(--sky)'],
-  ['came',      '✅', 'Келді',         'var(--okbg)'],
-  ['late',      '⏰', 'Кешікті',       'var(--warnbg)'],
-  ['sick',      '🤒', 'Ауырады',       'var(--infobg)'],
-  ['excused',   '📄', 'Себепті',       'var(--infobg)'],
-  ['unexcused', '❌', 'Себепсіз',      'var(--badbg)'],
-  ['unknown',   '❔', 'Белгісіз',      'var(--badbg)'],
-];
-const ST_F = { all:()=>true, came:s=>s.k==='in'||s.k==='late', late:s=>s.k==='late', sick:s=>s.k==='sick', excused:s=>s.k==='excused', unexcused:s=>s.k==='unexcused', unknown:s=>s.k==='unknown' };
 function stRows(){
   const d = S.data, T2 = {}; d.teachers.forEach(t => T2[t.id] = t);
-  return d.students.map(x => ({ x, s: stStatus(x, d), t: T2[x.tid] || { name:'—', lang:'' } }))
+  return d.students.map(x => ({ x, rec: d.late[x.id] || null, t: T2[x.tid] || { name:'—', lang:'' } }))
     .filter(r => (S.shift === 'all' || r.x.shift === S.shift) && inLang(r.t, S.lang));
 }
 function stClasses(rows){
@@ -846,68 +815,84 @@ function stClasses(rows){
   rows.forEach(r => { const k = r.x.tid + '|' + r.x.cls; (g[k] = g[k] || { key:k, cls:r.x.cls, t:r.t, rows:[] }).rows.push(r); });
   return Object.values(g).sort((a,b) => a.cls.localeCompare(b.cls, 'kk', { numeric:true }));
 }
+const sortLate = (a,b) => a.x.cls.localeCompare(b.x.cls,'kk',{numeric:true}) || a.rec.time.localeCompare(b.rec.time) || a.x.name.localeCompare(b.x.name,'kk');
 function renderStudentsA(){
-  const d = S.data, rows = stRows();
-  $('#sStats').innerHTML = ST_TILES.map(([k,i,l,bg]) => {
-    const n = rows.filter(r => ST_F[k](r.s)).length;
-    const sub = k !== 'all' ? `<small>${rows.length ? Math.round(n / rows.length * 100) : 0}%</small>` : `<small>${stClasses(rows).length} сынып</small>`;
-    return `<button class="stat f ${S.f===k?'on':''}" data-f="${k}" title="Басып, тек осыларды көрсету"><div class="ic" style="background:${bg}">${i}</div><div><b>${n}</b><span>${l}</span>${sub}</div></button>`;
-  }).join('');
-  $$('#sStats .stat').forEach(b => b.onclick = () => { S.f = S.f === b.dataset.f ? 'all' : b.dataset.f; renderStudentsA(); });
-  const t0 = ST_TILES.find(x => x[0] === S.f), hit = rows.filter(r => ST_F[S.f](r.s));
-  $('#sFbar').innerHTML = S.f === 'all' ? '' : `<div class="fbar">Көрсетілуде: <b>${t0[1]} ${t0[2]}</b> — ${hit.length} оқушы <button type="button">✕ Барлығын көрсету</button></div>`;
+  const d = S.data, rows = stRows(), late = rows.filter(r => r.rec), cls = stClasses(rows), lateCls = cls.filter(c => c.rows.some(r => r.rec));
+  const avg = late.length ? Math.round(late.reduce((a,r) => a + r.rec.late, 0) / late.length) : 0;
+  const tiles = [
+    ['all',  '👨‍🎓', 'Барлық оқушы', rows.length, `${cls.length} сынып`, 'var(--sky)'],
+    ['late', '⏰', d.day === d.today ? 'Бүгін кешіккен' : 'Кешіккен', late.length, rows.length ? Math.round(late.length / rows.length * 100) + '% оқушы' : '', 'var(--warnbg)'],
+  ];
+  $('#sStats').innerHTML = tiles.map(([k,i,l,n,sub,bg]) => `<button class="stat f ${S.f===k?'on':''}" data-f="${k}" title="Басып, тек осыларды көрсету"><div class="ic" style="background:${bg}">${i}</div><div><b>${n}</b><span>${l}</span><small>${sub}</small></div></button>`).join('') +
+    `<div class="stat"><div class="ic" style="background:var(--warnbg)">🏫</div><div><b>${lateCls.length}</b><span>Кешіккені бар сынып</span><small>&nbsp;</small></div></div>
+     <div class="stat"><div class="ic" style="background:var(--sky)">⌛</div><div><b>${avg ? fmtMin(avg) : '—'}</b><span>Орташа кешігу</span><small>&nbsp;</small></div></div>`;
+  $$('#sStats .stat.f').forEach(b => b.onclick = () => { S.f = S.f === b.dataset.f ? 'all' : b.dataset.f; renderStudentsA(); });
+  $('#sFbar').innerHTML = S.f === 'all' ? '' : `<div class="fbar">Көрсетілуде: <b>⏰ Кешіккендер</b> — ${late.length} оқушы <button type="button">✕ Барлығын көрсету</button></div>`;
   const fb = $('#sFbar button'); if (fb) fb.onclick = () => { S.f = 'all'; renderStudentsA(); };
-  const n = (v, c) => v ? `<span class="chip ${c}">${v}</span>` : '<span class="mut">0</span>';
+  const grpRow = (title, n, cols) => `<tr class="grp"><td colspan="${cols}">${title}<span>${n}</span></td></tr>`;
+  const byLangG = (items, langOf, cols, render, unit) => S.lang !== 'all' ? items.map(render).join('') :
+    [['қаз','Қазақ сыныптары'],['орыс','Орыс сыныптары']].map(([v,title]) => { const g = items.filter(c => (langOf(c) === 'орыс' ? 'орыс' : 'қаз') === v); return g.length ? grpRow(title, unit(g), cols) + g.map(render).join('') : ''; }).join('');
   if (S.f === 'all'){
-    $('#sHead').innerHTML = '<tr><th>Сынып</th><th>Сынып жетекші</th><th>Оқушы</th><th>Келді</th><th>Кешікті</th><th>Ауырады</th><th>Себепті</th><th>Себепсіз</th><th>Белгісіз</th><th>Қатысу</th></tr>';
-    const cls = stClasses(rows);
+    $('#sHead').innerHTML = '<tr><th>Сынып</th><th>Сынып жетекші</th><th>Оқушы саны</th><th>Кешіккен</th><th>Жалпы кешігу</th><th>Кешіккендер</th></tr>';
     const line = c => {
-      const k = key => c.rows.filter(r => ST_F[key](r.s)).length, came = k('came'), p = c.rows.length ? Math.round(came / c.rows.length * 100) : 0;
-      const open = S.open[c.key];
-      return `<tr class="cls ${open?'open':''}" data-k="${esc(c.key)}" title="Басып, оқушылар тізімін ашу"><td><b>${esc(c.cls)}</b></td><td>${esc(c.t.name)}</td><td class="num">${c.rows.length}</td><td>${n(came,'c-ok')}</td><td>${n(k('late'),'c-warn')}</td><td>${n(k('sick'),'c-info')}</td><td>${n(k('excused'),'c-info')}</td><td>${n(k('unexcused'),'c-bad')}</td><td>${n(k('unknown'),'c-bad')}</td>
-        <td><span class="pct" style="color:${p>=90?'var(--ok)':p>=75?'var(--warn)':'var(--bad)'}">${p}%</span></td></tr>` +
-        (open ? [...c.rows].sort((a,b) => a.x.name.localeCompare(b.x.name,'kk')).map(r => `<tr class="sub"><td colspan="3">${esc(r.x.name)}</td><td colspan="7">${stChip(r.s)}${r.s.by && ABSENT.includes(r.s.k) ? `<span class="mut" style="font-size:11px"> · ${esc(r.s.by)}</span>` : ''}</td></tr>`).join('') : '');
+      const lt = c.rows.filter(r => r.rec).sort(sortLate), open = S.open[c.key];
+      return `<tr class="cls ${open?'open':''}" data-k="${esc(c.key)}" title="Басып, оқушылар тізімін ашу"><td><b>${esc(c.cls)}</b></td><td>${esc(c.t.name)}</td><td class="num">${c.rows.length}</td>
+        <td>${lt.length ? `<span class="chip c-warn">${lt.length}</span>` : '<span class="mut">0</span>'}</td><td class="num sm">${lt.length ? fmtMin(lt.reduce((a,r)=>a+r.rec.late,0)) : '—'}</td>
+        <td class="sm">${lt.slice(0,3).map(r => esc(r.x.name.split(' ').slice(0,2).join(' '))).join(', ')}${lt.length > 3 ? ` <span class="mut">+${lt.length-3}</span>` : ''}</td></tr>` +
+        (open ? [...c.rows].sort((a,b) => (!!b.rec - !!a.rec) || a.x.name.localeCompare(b.x.name,'kk')).map(r => `<tr class="sub"><td colspan="3">${esc(r.x.name)}</td><td colspan="3">${lateChip(r.rec)}</td></tr>`).join('') : '');
     };
-    const grp = (v, title) => { const g = cls.filter(c => (c.t.lang === 'орыс' ? 'орыс' : 'қаз') === v); return g.length ? `<tr class="grp"><td colspan="10">${title}<span>${g.length} сынып · ${g.reduce((a,c)=>a+c.rows.length,0)} оқушы</span></td></tr>` + g.map(line).join('') : ''; };
-    $('#sBody').innerHTML = (S.lang === 'all' ? grp('қаз','Қазақ сыныптары') + grp('орыс','Орыс сыныптары') : cls.map(line).join(''))
-      || '<tr><td colspan="10" class="empty">Оқушылар тізімі әлі енгізілмеген. Сынып жетекшілер өз беттеріндегі «Менің сыныбым» бөлімінен енгізеді.</td></tr>';
+    $('#sBody').innerHTML = byLangG(cls, c => c.t.lang, 6, line, g => `${g.length} сынып · ${g.reduce((a,c)=>a+c.rows.length,0)} оқушы`)
+      || '<tr><td colspan="6" class="empty">Оқушылар тізімі әлі енгізілмеген. Сынып жетекшілер өз беттеріндегі «Менің сыныбым» бөлімінен енгізеді.</td></tr>';
     $$('#sBody tr.cls').forEach(tr => tr.onclick = () => { S.open[tr.dataset.k] = !S.open[tr.dataset.k]; renderStudentsA(); });
   } else {
-    $('#sHead').innerHTML = '<tr><th>Оқушы</th><th>Сынып</th><th>Сынып жетекші</th><th>Күйі</th><th>Белгілеген</th></tr>';
-    const list = hit.sort((a,b) => a.x.cls.localeCompare(b.x.cls,'kk',{numeric:true}) || a.x.name.localeCompare(b.x.name,'kk'));
-    $('#sBody').innerHTML = list.map(r => `<tr><td><b>${esc(r.x.name)}</b></td><td>${esc(r.x.cls)}</td><td>${esc(r.t.name)}</td><td>${stChip(r.s)}</td><td class="mut sm">${esc(r.s.by || (r.s.src === 'qr' ? 'QR' : ''))}</td></tr>`).join('')
-      || '<tr><td colspan="5" class="empty">🎉 Бұл топта ешкім жоқ</td></tr>';
+    $('#sHead').innerHTML = '<tr><th>Оқушы</th><th>Сынып</th><th>Сынып жетекші</th><th>Келген уақыты</th><th>Кешігу</th><th>Белгілеген</th></tr>';
+    $('#sBody').innerHTML = byLangG([...late].sort(sortLate), r => r.t.lang, 6, r => `<tr><td><b>${esc(r.x.name)}</b></td><td>${esc(r.x.cls)}</td><td>${esc(r.t.name)}</td><td class="num">${esc(r.rec.time)}</td><td><span class="chip c-warn">${fmtMin(r.rec.late)}</span></td><td class="mut sm">${r.rec.by ? esc(r.rec.by) : 'Өзі (QR)'}</td></tr>`, g => `${g.length} оқушы`)
+      || '<tr><td colspan="6" class="empty">🎉 Бұл күні ешкім кешікпеген</td></tr>';
   }
+  renderPeriod();
   const miss = d.teachers.filter(t => !t.has && (S.shift === 'all' || String(t.shift).split(',').includes(S.shift)) && inLang(t, S.lang));
-  $('#sMissing').innerHTML = miss.length ? `<h3 style="font-size:15px">⚠️ Оқушылар тізімін әлі енгізбеген сынып жетекшілер: ${miss.length}</h3><p class="mut sm" style="margin:6px 0 10px">Олардың сыныптары жоғарыдағы есепке кірмейді.</p><div class="mut sm">${miss.map(t => `${esc(t.name)} (${esc(t.cls)})`).join(' · ')}</div>`
+  $('#sMissing').innerHTML = miss.length ? `<h3 style="font-size:15px">⚠️ Оқушылар тізімін әлі енгізбеген сынып жетекшілер: ${miss.length}</h3><p class="mut sm" style="margin:6px 0 10px">Олардың оқушылары кешіккенде тіркеле алмайды.</p><div class="mut sm">${miss.map(t => `${esc(t.name)} (${esc(t.cls)})`).join(' · ')}</div>`
     : `<p class="sm" style="color:var(--ok)">✅ Барлық сынып жетекшілер оқушылар тізімін енгізген.</p>`;
+}
+// Кезең бойынша: жиі кешігетін оқушылар
+function periodRows(){
+  const d = S.data, X = {}, T2 = {}; d.students.forEach(x => X[x.id] = x); d.teachers.forEach(t => T2[t.id] = t);
+  const by = {};
+  d.period.rows.forEach(e => { const x = X[e.id]; if (!x) return; (by[e.id] = by[e.id] || { x, t: T2[x.tid] || { name:'—', lang:'' }, n:0, min:0, days:[] }); by[e.id].n++; by[e.id].min += e.late; by[e.id].days.push(e.day); });
+  return Object.values(by).filter(r => (S.shift === 'all' || r.x.shift === S.shift) && inLang(r.t, S.lang)).sort((a,b) => b.n - a.n || b.min - a.min);
+}
+function renderPeriod(){
+  const P = S.data.period, rows = periodRows();
+  $('#spInfo').textContent = `${fmtDate(P.from)} — ${fmtDate(P.to)}: ${rows.reduce((a,r)=>a+r.n,0)} кешігу, ${rows.length} оқушы`;
+  $('#spBody').innerHTML = rows.slice(0, 100).map(r => `<tr><td><b>${esc(r.x.name)}</b></td><td>${esc(r.x.cls)}</td><td>${esc(r.t.name)}</td><td><span class="chip ${r.n >= 3 ? 'c-bad' : 'c-warn'}">${r.n} рет</span></td><td class="num sm">${fmtMin(r.min)}</td><td class="mut sm">${r.days.slice(-5).map(fmtDate).map(s => s.slice(0,5)).join(', ')}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="empty">Бұл кезеңде кешігу тіркелмеген</td></tr>';
 }
 function stExcel(){
   if (!S.data) return toast('Деректер әлі жүктелмеді');
-  const d = S.data, rows = stRows(), f = S.f, labels = Object.fromEntries(ST_TILES.map(x => [x[0], x[2]]));
-  const note = [S.shift !== 'all' ? S.shift + '-ауысым' : '', f !== 'all' ? 'тек: ' + labels[f] : ''].filter(Boolean).join(' · ');
+  const d = S.data, rows = stRows();
+  const note = [S.shift !== 'all' ? S.shift + '-ауысым' : '', S.lang !== 'all' ? S.lang + ' бөлімі' : ''].filter(Boolean).join(' · ');
   const sub = 'Күні: ' + fmtDate(d.day) + (note ? ' · ' + note : '') + (d.day === d.today ? ' · ' + pad(tzParts().h) + ':' + pad(tzParts().mi) + ' жағдайы' : '');
-  const k = (list, key) => list.filter(r => ST_F[key](r.s)).length;
-  const pc = list => list.length ? Math.round(k(list,'came') / list.length * 100) : 0;
   const sheets = [['қаз','Қазақ сыныптары'], ['орыс','Орыс сыныптары']].filter(([v]) => S.lang === 'all' || S.lang === v).map(([v, title]) => {
-    const part = rows.filter(r => (r.t.lang === 'орыс' ? 'орыс' : 'қаз') === v && ST_F[f](r.s));
-    const cls = stClasses(part);
-    const out = [{ s:2, c:[title + ' — оқушылардың келуі'] }, { c:[sub] }, {},
-      { s:1, c:['Сынып','Сынып жетекші','Оқушы саны','Келді','Кешікті','Ауырады','Себепті','Себепсіз','Белгісіз','Қатысу, %'] },
-      ...cls.map(c => ({ c:[c.cls, c.t.name, c.rows.length, k(c.rows,'came'), k(c.rows,'late'), k(c.rows,'sick'), k(c.rows,'excused'), k(c.rows,'unexcused'), k(c.rows,'unknown'), pc(c.rows)] })),
-      { s:3, c:['Барлығы', cls.length + ' сынып', part.length, k(part,'came'), k(part,'late'), k(part,'sick'), k(part,'excused'), k(part,'unexcused'), k(part,'unknown'), pc(part)] }];
-    if (!cls.length) out.splice(4, 0, { c:['Бұл топта ешкім жоқ'] });
-    return { name: title, freeze: 4, cols: [12, 34, 12, 9, 10, 10, 10, 10, 10, 11], rows: out };
+    const part = rows.filter(r => (r.t.lang === 'орыс' ? 'орыс' : 'қаз') === v), cls = stClasses(part), lt = part.filter(r => r.rec);
+    const out = [{ s:2, c:[title + ' — кешіккен оқушылар'] }, { c:[sub] }, {},
+      { s:1, c:['Сынып','Сынып жетекші','Оқушы саны','Кешіккен','Жалпы кешігу (мин)'] },
+      ...cls.map(c => { const l = c.rows.filter(r => r.rec); return { c:[c.cls, c.t.name, c.rows.length, l.length, l.reduce((a,r)=>a+r.rec.late,0)] }; }),
+      { s:3, c:['Барлығы', cls.length + ' сынып', part.length, lt.length, lt.reduce((a,r)=>a+r.rec.late,0)] }];
+    if (!cls.length) out.splice(4, 0, { c:['Бұл топта оқушы жоқ'] });
+    return { name: title, freeze: 4, cols: [12, 34, 12, 11, 18], rows: out };
   });
-  // Келмегендер мен кешіккендердің аты-жөні — білім бөліміне жіберуге ыңғайлы
-  const listSheet = (name, keys, head, cell) => {
-    const part = rows.filter(r => keys.includes(r.s.k) && ST_F[f](r.s)).sort((a,b) => a.x.cls.localeCompare(b.x.cls,'kk',{numeric:true}) || a.x.name.localeCompare(b.x.name,'kk'));
-    return { name, freeze: 4, cols: [36, 12, 34, 14, 40, 30], rows: [{ s:2, c:[name] }, { c:[sub] }, {}, { s:1, c:head }, ...part.map(r => ({ c: cell(r) })), { s:3, c:['Барлығы: ' + part.length + ' оқушы'] }] };
-  };
-  sheets.push(listSheet('Келмегендер', ABSENT, ['Оқушы','Сынып','Сынып жетекші','Себебі','Түсініктеме','Белгілеген'], r => [r.x.name, r.x.cls, r.t.name, ST_K[r.s.k][0], r.s.note || '', r.s.by || '']));
-  sheets.push(listSheet('Кешіккендер', ['late'], ['Оқушы','Сынып','Сынып жетекші','Келген уақыты','Кешігу (мин)'], r => [r.x.name, r.x.cls, r.t.name, r.s.time, r.s.late]));
+  const lt = rows.filter(r => r.rec).sort(sortLate);
+  sheets.push({ name: 'Кешіккендер', freeze: 4, cols: [36, 12, 34, 14, 13, 30], rows: [{ s:2, c:['Кешіккен оқушылар'] }, { c:[sub] }, {},
+    { s:1, c:['Оқушы','Сынып','Сынып жетекші','Келген уақыты','Кешігу (мин)','Белгілеген'] },
+    ...lt.map(r => ({ c:[r.x.name, r.x.cls, r.t.name, r.rec.time, r.rec.late, r.rec.by || 'Өзі (QR)'] })),
+    { s:3, c:['Барлығы: ' + lt.length + ' оқушы'] }] });
+  const pr = periodRows(), P = d.period;
+  sheets.push({ name: 'Кезең бойынша', freeze: 4, cols: [36, 12, 34, 12, 18, 60], rows: [{ s:2, c:['Жиі кешігетін оқушылар'] }, { c:['Кезең: ' + fmtDate(P.from) + ' — ' + fmtDate(P.to) + (note ? ' · ' + note : '')] }, {},
+    { s:1, c:['Оқушы','Сынып','Сынып жетекші','Кешігу саны','Жалпы кешігу (мин)','Күндері'] },
+    ...pr.map(r => ({ c:[r.x.name, r.x.cls, r.t.name, r.n, r.min, r.days.map(fmtDate).join(', ')] })),
+    { s:3, c:['Барлығы: ' + pr.length + ' оқушы', '', '', pr.reduce((a,r)=>a+r.n,0), pr.reduce((a,r)=>a+r.min,0)] }] });
   const a = document.createElement('a'); a.href = URL.createObjectURL(xlsxBuild(sheets));
-  a.download = `оқушылар_${d.day}.xlsx`; document.body.append(a); a.click(); a.remove();
+  a.download = `кешіккен_оқушылар_${d.day}.xlsx`; document.body.append(a); a.click(); a.remove();
   toast('Excel файлы жүктелді ✓');
 }
 
@@ -942,6 +927,7 @@ function enterAdmin(){
   segBind('#rShift', v => { A.rshift = v; renderReport(); });
   $('#aDay').onchange = loadAdmin; $('#rFrom').onchange = loadAdmin; $('#rTo').onchange = loadAdmin;
   $('#sDay').value = t; $('#sDay').onchange = () => loadStudents();
+  $('#spFrom').value = t.slice(0,8) + '01'; $('#spTo').value = t; $('#spFrom').onchange = () => loadStudents(); $('#spTo').onchange = () => loadStudents();
   segBind('#sShift', v => { S.shift = v; if (S.data) renderStudentsA(); });
   segBind('#sLang', v => { S.lang = v; if (S.data) renderStudentsA(); });
   $('[data-t="students"]').addEventListener('click', () => { if (!S.data) loadStudents(); });
