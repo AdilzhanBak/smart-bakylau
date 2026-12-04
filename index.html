@@ -602,7 +602,7 @@ async function regForm(){
   body.innerHTML = `<div class="card rise">
     <button class="btn ghost xs" id="rgBack">← Артқа</button>
     <h2 style="font-size:20px;margin-top:12px">🎒 Оқушы тіркелуі</h2>
-    <p class="mut sm" style="margin-top:6px">Бір рет қана тіркелесің. Аты-жөніңді <b>шын</b> жаз — оны сынып жетекшің тексеріп растайды. Өтірік атпен тіркелсең, жетекші қабылдамайды.</p>
+    <p class="mut sm" style="margin-top:6px">Бір рет қана тіркелесің. Сыныбыңды таңдап, тегің мен атыңды <b>құжаттағыдай</b> жаз — ол сол сыныптың оқушылар тізімінен ізделеді. Тізімде жоқ болсаң, тіркелмейсің. Тіркелген соң сынып жетекшің растайды.</p>
     ${cl.length ? `<label class="field"><span>Сыныбың</span><select class="input" id="rgCls"><option value="">— сыныбыңды таңда —</option>${grp}</select></label>
     <label class="field" id="rgShW" style="display:none"><span>Ауысым</span><select class="input" id="rgSh"><option value="1">1-ауысым</option><option value="2">2-ауысым</option></select></label>
     <label class="field"><span>Тегің мен атың</span><input class="input" id="rgName" placeholder="Мыс. Серікова Айым" autocomplete="name" maxlength="60"></label>
@@ -611,7 +611,7 @@ async function regForm(){
   $('#rgBack').onclick = () => { T.mode = ''; renderTeacher(); };
   if (!cl.length) return;
   const sel = $('#rgCls'), err = t => $('#rgErr').textContent = t;
-  sel.onchange = () => { const c = cl.find(z => z.key === sel.value); $('#rgShW').style.display = c && c.needShift ? '' : 'none'; err(''); };
+  sel.onchange = () => err('');
   $('#rgName').oninput = () => err('');
   $('#rgBtn').onclick = async () => {
     const key = sel.value, name = $('#rgName').value.replace(/\s+/g, ' ').trim(), c = cl.find(z => z.key === key);
