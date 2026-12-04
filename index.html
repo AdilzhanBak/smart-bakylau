@@ -262,6 +262,7 @@ tbody tr:hover{background:#f8faff}
           <div class="grow"></div>
           <span class="mut sm" id="aUpd"></span>
           <button class="btn ghost xs" onclick="loadAdmin()">↻ Жаңарту</button>
+          <button class="btn ghost xs" onclick="dayExcel()">⬇ Excel</button>
           <button class="btn ghost xs" onclick="printView('Күндік бақылау: '+fmtDate(A.data.day))">🖨 Басып шығару</button>
         </div>
         <div class="stats" id="aStats"></div>
@@ -996,6 +997,50 @@ function reportSheets(){
     if (!inc.length) out.push({ c:['Бұзушылық жоқ'] });
     return { name: title, freeze: 4, cols: [36, 14, 9, 11, 7, 10, 13, 13, 15, 15, 17, 18, 20], rows: out };
   });
+}
+// Күндік бақылауды Excel-ге: әр бөлім — жеке парақ. Экрандағы сүзгілер (ауысым, бөлім, тақтайша) сақталады.
+function dayState(r){
+  if (r.state === 'wait') return 'Ауысым басталмады';
+  const p = [];
+  if (r.absent) p.push('Келмеді');
+  if (r.inside) p.push('Мектепте');
+  if (r.late) p.push('Кешікті');
+  if (r.early) p.push('Ерте кетті');
+  if (r.gaps) p.push('Шығып кетті ' + fmtMin(r.gaps));
+  if (r.noLeave) p.push('Кетуін белгілемеді');
+  if (r.state === 'left' && !r.early && !r.late && !r.gaps) p.push('Тәртіпте');
+  return p.join(', ');
+}
+function daySheets(){
+  const d = A.data, f = A.dayF;
+  const labels = { inside:'Мектепте', ok:'Тәртіпте', late:'Кешіккен', early:'Ерте кеткен', noLeave:'Кетуін белгілемеген', absent:'Келмеген' };
+  const note = [A.shift !== 'all' ? A.shift + '-ауысым' : '', f !== 'all' ? 'тек: ' + labels[f] : ''].filter(Boolean).join(' · ');
+  const head = ['Мұғалім','Сынып','Ауысым','Кабинет','Ауысым уақыты','Келді','Кетті','Күйі','Кешігу (мин)','Ерте кету (мин)','Ерте кету себебі','Мектептен тыс (мин)'];
+  const order = r => r.absent ? 0 : r.early ? 1 : r.late ? 2 : r.noLeave || r.gaps ? 3 : r.inside ? 4 : 5;
+  return [['қаз','Қазақ сыныптары'], ['орыс','Орыс сыныптары']].filter(([v]) => A.lang === 'all' || A.lang === v).map(([v, title]) => {
+    const rows = d.dayRows.map(r => ({ r, t: tById(r.id) }))
+      .filter(x => (x.t.lang === 'орыс' ? 'орыс' : 'қаз') === v && inShift(x.t, A.shift) && DAY_F[f](x.r))
+      .sort((a, b) => order(a.r) - order(b.r) || a.t.name.localeCompare(b.t.name, 'kk'));
+    const cnt = k => rows.filter(x => DAY_F[k](x.r)).length;
+    const out = [
+      { s:2, c:[title + ' — күндік бақылау'] },
+      { c:['Күні: ' + fmtDate(d.day) + (note ? ' · ' + note : '') + (d.day === d.today ? ' · ' + pad(tzParts().h) + ':' + pad(tzParts().mi) + ' жағдайы' : '')] },
+      {},
+      { s:1, c:head },
+      ...rows.map(({ r, t }) => {
+        const ins = r.events.filter(e => e.type === 'in'), outs = r.events.filter(e => e.type === 'out');
+        return { c:[t.name, t.cls, t.shift, t.cab, r.S + '–' + r.E, ins[0] ? ins[0].time : '', r.last || (outs.length ? outs[outs.length-1].time : ''), dayState(r), r.late || '', r.early || '', r.early ? (r.reason || 'жазылмаған') : '', r.lost || ''] };
+      }),
+      { s:3, c:['Барлығы: ' + rows.length + ' мұғалім', '', '', '', '', '', '', 'Келмеген ' + cnt('absent') + ' · кешіккен ' + cnt('late') + ' · ерте кеткен ' + cnt('early')] },
+    ];
+    if (!rows.length) out.splice(4, 0, { c:['Бұл топта ешкім жоқ'] });
+    return { name: title, freeze: 4, cols: [36, 14, 9, 11, 14, 9, 9, 26, 13, 15, 34, 18], rows: out };
+  });
+}
+function dayExcel(){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(xlsxBuild(daySheets()));
+  a.download = `күндік_${A.data.day}.xlsx`; document.body.append(a); a.click(); a.remove();
+  toast('Excel файлы жүктелді ✓');
 }
 function excel(){
   const R = A.data.report;
