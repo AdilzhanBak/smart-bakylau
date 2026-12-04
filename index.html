@@ -320,6 +320,7 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
           <div class="scroll"><table><thead><tr><th>Оқушы</th><th>Сынып</th><th>Сынып жетекші</th><th>Кешігу саны</th><th>Жалпы</th><th>Соңғы күндері</th></tr></thead><tbody id="spBody"></tbody></table></div>
         </div>
         <div class="card noprint" id="sMissing" style="margin-top:16px"></div>
+        <div class="card noprint" style="margin-top:16px"><div class="toolbar"><div><h3 style="font-size:16px">📥 Оқушылар тізімі (контингент)</h3><p class="mut sm" style="margin-top:4px">Kundelik/НОБД контингент Excel файлынан оқушыларды бірден жүктеу. Жаңа оқушылар келгенде қайта жүктей беріңіз — бұрыннан барлары қайталанбайды.</p></div><div class="grow"></div><button class="btn pri xs" onclick="importDlg()">📥 Excel жүктеу</button></div></div>
         <div class="card noprint" id="dutyCard" style="margin-top:16px"></div>
       </section>
 
@@ -968,9 +969,10 @@ function renderClass(){
       ${pend.map(x => { const dup = list.find(z => z.cls === x.cls && normNm(z.name) === normNm(x.name)), rec = d.late[x.id]; return `<div class="stu">
         <div class="nm"><b>${esc(x.name)}</b><span class="mut sm">${esc(x.cls)}${d.shiftChoice ? ' · ' + x.shift + '-ауысым' : ''}</span>
           ${rec ? `<div style="margin-top:4px">${lateChip(rec)}</div>` : ''}
-          ${dup ? `<div class="sm" style="color:var(--warn);margin-top:4px">⚠️ Тізімде осы атты оқушы бар${dup.bound ? ' (телефоны тіркелген)' : ''}. Телефон ауыстырған болса — «Біріктіру».</div>` : ''}</div>
+          ${dup && !dup.bound ? `<div class="sm" style="color:var(--ok);margin-top:4px">✓ Сынып тізімінде бар — растасаңыз, телефоны сол оқушыға қосылады.</div>` : ''}
+          ${dup && dup.bound ? `<div class="sm" style="color:var(--warn);margin-top:4px">⚠️ Тізімдегі осы атты оқушының телефоны бұрыннан тіркелген. Телефон ауыстырған болса — «Біріктіру». Басқа оқушы болса — қабылдамаңыз.</div>` : ''}</div>
         <div class="act">
-          ${dup ? `<button class="btn xs gold" data-mg="${esc(x.id)}" title="Бұрынғы жазбаға жаңа телефонды беру">⇄ Біріктіру</button>` : ''}
+          ${dup && dup.bound ? `<button class="btn xs gold" data-mg="${esc(x.id)}" title="Бұрынғы жазбаға жаңа телефонды беру">⇄ Біріктіру</button>` : ''}
           <button class="btn xs pri" data-ap="${esc(x.id)}">✓ Растау</button>
           <button class="btn xs danger" data-rj="${esc(x.id)}" title="Қабылдамау">✕</button>
         </div></div>`; }).join('')}
@@ -1167,6 +1169,92 @@ function stExcel(){
   const a = document.createElement('a'); a.href = URL.createObjectURL(xlsxBuild(sheets));
   a.download = `кешіккен_оқушылар_${d.day}.xlsx`; document.body.append(a); a.click(); a.remove();
   toast('Excel файлы жүктелді ✓');
+}
+
+/* ===================== ӘКІМШІ: КОНТИНГЕНТТЕН ОҚУШЫЛАРДЫ ЖҮКТЕУ ===================== */
+// .xlsx файлын браузердің өзінде оқиды. Серверге тек: тегі+аты, сынып, бөлім, ауысым жіберіледі.
+async function unzipEntries(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let eocd = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Бұл .xlsx файлы емес сияқты.');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const out = {};
+  const dec = new TextDecoder();
+  for (let k = 0; k < n; k++){
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loc = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    const start = loc + 30 + dv.getUint16(loc + 26, true) + dv.getUint16(loc + 28, true);
+    out[name] = { method, data: u8.subarray(start, start + csize) };
+    p += 46 + nlen + elen + clen;
+  }
+  return async name => {
+    const e = out[name]; if (!e) return null;
+    if (e.method === 0) return dec.decode(e.data);
+    if (!window.DecompressionStream) throw new Error('Браузер ескі. Chrome не Edge-тің жаңа нұсқасын қолданыңыз.');
+    const s = new Blob([e.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(s).text();
+  };
+}
+async function readXlsxRows(file){
+  const get = await unzipEntries(await file.arrayBuffer()), P = new DOMParser();
+  const xml = async n => { const t = await get(n); return t ? P.parseFromString(t, 'application/xml') : null; };
+  const wb = await xml('xl/workbook.xml'), rels = await xml('xl/_rels/workbook.xml.rels');
+  const sh = wb.getElementsByTagName('sheet')[0], rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+  let target = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid).getAttribute('Target');
+  target = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+  const ssDoc = await xml('xl/sharedStrings.xml');
+  const ss = ssDoc ? [...ssDoc.getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+  const doc = await xml(target), col = ref => { let c = 0; for (const ch of ref.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+  return [...doc.getElementsByTagName('row')].map(row => { const a = []; for (const c of row.getElementsByTagName('c')) {
+    const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+    a[col(c.getAttribute('r'))] = t === 's' ? ss[+v.textContent] : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent).join('') : (v ? v.textContent : '');
+  } return a; });
+}
+const titleCase = s => String(s || '').toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toUpperCase());
+/** Контингент кестесінен тек қажетті 5 мәнді алады */
+function pickRoster(rows){
+  const h = (rows[0] || []).map(x => String(x || ''));
+  const f = re => h.findIndex(x => re.test(x));
+  const iF = f(/^Фамилия|^Тегі/i), iN = f(/^Имя|^Аты/i), iP = f(/^Параллель|^Сынып/i), iL = f(/^Литера/i), iLg = f(/^Язык обучения|^Оқыту тілі/i), iS = f(/^Смена|^Ауысым/i);
+  if (iF < 0 || iN < 0 || iP < 0) throw new Error('Файлда «Фамилия», «Имя», «Параллель» бағандары табылмады. Kundelik/НОБД контингент файлын таңдаңыз.');
+  return rows.slice(1).filter(r => r[iF] && r[iN]).map(r => {
+    const g = (String(r[iP] || '').match(/\d+/) || [''])[0];
+    return { name: titleCase(String(r[iF]).trim() + ' ' + String(r[iN]).trim()), cls: g + String(iL >= 0 ? r[iL] || '' : '').trim(),
+      lang: /рус|орыс/i.test(String(r[iLg] || '')) ? 'орыс' : 'қаз', shift: String(iS >= 0 ? r[iS] || '' : '').trim() === '2' ? '2' : '1' };
+  });
+}
+function importDlg(){
+  const m = modal(`<h3>📥 Контингенттен оқушыларды жүктеу</h3>
+    <p class="mut sm" style="margin-top:6px">Kundelik/НОБД-дан алынған <b>Контингент .xlsx</b> файлын таңдаңыз. Файл осы компьютерде оқылады — жүйеге тек <b>тегі мен аты, сыныбы, бөлімі, ауысымы</b> жіберіледі. Мекенжай, туған күні, құжат т.б. ешқайда жіберілмейді.</p>
+    <input type="file" class="input" id="imFile" accept=".xlsx" style="margin-top:12px">
+    <div id="imInfo" class="sm" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn ghost" data-x>Жабу</button><button class="btn pri" data-ok disabled>Жүктеу</button></div>`);
+  let roster = null;
+  const info = m.querySelector('#imInfo'), ok = m.querySelector('[data-ok]');
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('#imFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    info.innerHTML = '<span class="spinner" style="display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:middle"></span> Файл оқылуда…'; ok.disabled = true;
+    try {
+      roster = pickRoster(await readXlsxRows(f));
+      const cls = {}; roster.forEach(x => cls[x.cls + ' ' + x.lang] = 1);
+      info.innerHTML = `✅ <b>${roster.length}</b> оқушы, <b>${Object.keys(cls).length}</b> сынып табылды. Бұрыннан бар оқушылар қайталанбайды.`;
+      ok.disabled = !roster.length;
+    } catch(err){ info.innerHTML = `<span style="color:var(--bad)">${esc(err.message)}</span>`; }
+  };
+  ok.onclick = async () => {
+    ok.disabled = true; m.onclick = null;
+    let added = 0, skipped = 0; const un = {};
+    try {
+      for (let i = 0; i < roster.length; i += 800){
+        info.innerHTML = `Жүктелуде… ${Math.min(i + 800, roster.length)} / ${roster.length}`;
+        const r = await api('adminImportStudents', { auth:A.auth, rows: roster.slice(i, i + 800) });
+        added += r.added; skipped += r.skipped; Object.entries(r.unmatched).forEach(([k, n]) => un[k] = (un[k] || 0) + n);
+      }
+      const ul = Object.entries(un);
+      info.innerHTML = `✅ Қосылды: <b>${added}</b> оқушы. Бұрыннан бар: ${skipped}.` + (ul.length ? `<div style="color:var(--warn);margin-top:6px">⚠️ Сынып жетекшісі табылмаған сыныптар (қосылмады): ${ul.map(([k, n]) => `${esc(k)} — ${n}`).join(', ')}. Мұғалімдер бөлімінде осы сыныптарды жетекшіге жазып, қайта жүктеңіз.</div>` : '');
+      loadStudents(true);
+    } catch(err){ info.innerHTML += `<div style="color:var(--bad)">${esc(err.message)}</div>`; ok.disabled = false; }
+  };
 }
 
 /* ===================== ӘКІМШІ: КЕЗЕКШІЛЕР ===================== */
