@@ -368,7 +368,7 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
               <div><span>1</span>Оқушы алғашқы рет кіреберістегі QR-ды сканерлеп, сыныбы мен аты-жөнін жазып тіркеледі (контингенттен жүктелген болса, жетекші «Растау» басқанда телефоны тізімдегі жазбаға қосылады).</div>
               <div><span>2</span>Уақытында келген оқушы ештеңе баспайды. Кешіккенде ғана QR-ды сканерлеп «КЕШІКТІМ» басады.</div>
               <div><span>3</span>Телефоны жоқ кешіккен оқушыны кезекші (өз күнінде) не сынып жетекші белгілейді.</div>
-              <div><span>4</span>Сынып жетекші сайтқа PIN-кодпен бір рет кіреді де, тек өз сыныбының оқушыларын, кешігулерін және ай бойынша деңгейін көреді.</div>
+              <div><span>4</span>Сынып жетекші сайтты ашып, «Мен сынып жетекшімін» таңдап, тегі мен телефон нөмірін жазып бір рет тіркеледі (нөмір «Сынып жетекшілер» тізіміндегімен сәйкес болуы керек). Сонан соң тек өз сыныбының оқушыларын, кешігулерін, ай бойынша деңгейін көреді және өздері тіркелген оқушыларды растайды не қабылдамайды.</div>
             </div>
           </div>
         </div>
@@ -473,17 +473,18 @@ function renderTeacher(){
   if (m.teacher) return openClass();
   {
     if (tokenAlive() && T.mode === 'reg') return regForm();
+    if (T.mode === 'treg') return tRegForm();
     if (T.mode !== 'pin'){
       body.innerHTML = `<div class="card rise">
         <h2 style="font-size:20px">Алғашқы рет кіру</h2>
         <p class="mut" style="margin:6px 0 18px">Бұл телефон әлі тіркелмеген. Кім екеніңді таңда:</p>
         ${tokenAlive() ? '<button class="btn pri" id="chSt" style="width:100%;padding:18px;font-size:17px">🎒 Мен оқушымын — тіркелу</button>'
           : '<div class="row" style="background:var(--sky);border-radius:14px;padding:14px"><div style="font-size:28px">🎒</div><div class="grow sm"><b>Оқушымысың?</b><div class="mut">Мектеп кіреберісіндегі QR-кодты телефон камерасымен сканерле.</div></div></div>'}
-        <button class="btn ${tokenAlive() ? 'ghost' : 'pri'}" id="chTe" style="width:100%;padding:15px;margin-top:10px">👩‍🏫 Мен сынып жетекшімін (PIN-код)</button>
+        <button class="btn ${tokenAlive() ? 'ghost' : 'pri'}" id="chTe" style="width:100%;padding:15px;margin-top:10px">👩‍🏫 Мен сынып жетекшімін</button>
         <button class="btn ghost" id="chDu" style="width:100%;padding:15px;margin-top:10px">🚪 Мен кезекшімін (логин)</button>
       </div>`;
       if ($('#chSt')) $('#chSt').onclick = () => { T.mode = 'reg'; renderTeacher(); };
-      $('#chTe').onclick = () => { T.mode = 'pin'; renderTeacher(); };
+      $('#chTe').onclick = () => { T.mode = 'treg'; renderTeacher(); };
       $('#chDu').onclick = dLoginForm;
       return;
     }
@@ -496,7 +497,7 @@ function renderTeacher(){
         <button class="btn pri" id="pinBtn" style="width:100%;margin-top:14px;padding:15px">Растау</button>
         <p id="pinErr" class="sm" style="color:var(--bad);margin-top:10px"></p>
       </div>`;
-    if ($('#pinBack')) $('#pinBack').onclick = () => { T.mode = ''; renderTeacher(); };
+    if ($('#pinBack')) $('#pinBack').onclick = () => { T.mode = 'treg'; renderTeacher(); };
     const pb = $('#pinBtn');
     if (pb){
       const go = async () => {
@@ -514,6 +515,31 @@ function renderTeacher(){
 }
 function scanInline(){
   return `<div class="row" style="background:var(--sky);border-radius:14px;padding:14px"><div style="font-size:28px">📷</div><div class="grow sm"><b>Кешіксең — QR-ды сканерле</b><div class="mut">Кіреберістегі плакаттан. Белгі тек мектеп ішінде қойылады.</div></div></div>`;
+}
+function tRegForm(){
+  $('#tBody').innerHTML = `<div class="card rise">
+    <button class="btn ghost xs" id="trBack">← Артқа</button>
+    <h2 style="font-size:20px;margin-top:12px">👩‍🏫 Сынып жетекшінің тіркелуі</h2>
+    <p class="mut sm" style="margin:6px 0 4px">Тегіңіз бен телефон нөміріңізді жазыңыз — олар мектептің сынып жетекшілер тізімімен тексеріледі. Бір рет тіркелесіз, кейін сайт бірден өз сыныбыңызды ашады.</p>
+    <label class="field"><span>Тегіңіз</span><input class="input" id="trSur" placeholder="Мыс. Серікова" autocomplete="family-name" maxlength="40"></label>
+    <label class="field"><span>Телефон нөміріңіз</span><input class="input" id="trPh" type="tel" inputmode="tel" placeholder="8 7xx xxx xx xx" autocomplete="tel" maxlength="20"></label>
+    <button class="btn pri" id="trBtn" style="width:100%;margin-top:16px;padding:15px">Тіркелу</button>
+    <p id="trErr" class="sm" style="color:var(--bad);margin-top:10px"></p>
+    <p style="text-align:center;margin-top:8px"><button class="btn ghost xs" id="trPin">PIN-кодым бар</button></p>
+  </div>`;
+  $('#trBack').onclick = () => { T.mode = ''; renderTeacher(); };
+  $('#trPin').onclick = () => { T.mode = 'pin'; renderTeacher(); };
+  const b = $('#trBtn'), go = async () => {
+    const surname = $('#trSur').value.trim(), phone = digits($('#trPh').value);
+    if (surname.length < 2) return $('#trErr').textContent = 'Тегіңізді жазыңыз.';
+    if (phone.length < 10) return $('#trErr').textContent = 'Телефон нөміріңізді толық жазыңыз.';
+    b.disabled = true; b.innerHTML = '<div class="spinner" style="border-top-color:#fff"></div>';
+    try { T.me = await api('tRegister', { surname, phone, deviceId:getDevice() }); T.mode = ''; applyCfg(T.me.cfg); toast('Тіркелдіңіз ✓'); renderTeacher(); }
+    catch(e){ $('#trErr').textContent = e.message; b.disabled = false; b.textContent = 'Тіркелу'; }
+  };
+  b.onclick = go; $('#trPh').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $$('#trSur,#trPh').forEach(i => i.oninput = () => $('#trErr').textContent = '');
+  $('#trSur').focus();
 }
 function getPos(){
   return new Promise((res, rej) => {
@@ -1370,7 +1396,7 @@ function passDlg(){
 }
 function printCards(){
   const site = location.origin + location.pathname;
-  $('#cards').innerHTML = A.data.teachers.map(t => `<div class="pincard"><img src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" style="width:42px"><div><b>${esc(t.name)}</b><div class="mut sm">${esc(t.cls)} · ${shiftLabel(t.shift)}</div><div class="pin-v">${esc(t.pin)}</div><div class="mut" style="font-size:11px">${esc(site.replace(/^https?:\/\//, ''))} сайтын ашып, «Мен сынып жетекшімін» таңдап, осы PIN-ды енгізіңіз. Ешкімге бермеңіз.</div></div></div>`).join('');
+  $('#cards').innerHTML = A.data.teachers.map(t => `<div class="pincard"><img src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" style="width:42px"><div><b>${esc(t.name)}</b><div class="mut sm">${esc(t.cls)} · ${shiftLabel(t.shift)}</div><div class="pin-v">${esc(t.pin)}</div><div class="mut" style="font-size:11px">${esc(site.replace(/^https?:\/\//, ''))} сайтын ашып, «Мен сынып жетекшімін» → «PIN-кодым бар» басып, осы PIN-ды енгізіңіз. Ешкімге бермеңіз.</div></div></div>`).join('');
   $('#cards').classList.remove('hidden');
   $('#tBodyA').closest('.card').classList.add('noprint');
   printView('Сынып жетекшілердің PIN-кодтары');
@@ -1385,8 +1411,7 @@ function renderSettings(){
   drawQr($('#qrPrev'), qrUrl(), 256);
   $('#shiftInfo').innerHTML = `<div class="row" style="gap:16px">
     <div class="stat" style="box-shadow:none;background:var(--sky);flex:1"><div class="ic" style="background:#fff">🌅</div><div><b style="font-size:20px">${c.s1[0]}–${c.s1[1]}</b><span>1-ауысым</span></div></div>
-    <div class="stat" style="box-shadow:none;background:var(--warnbg);flex:1"><div class="ic" style="background:#fff">🌇</div><div><b style="font-size:20px">${c.s2[0]}–${c.s2[1]}</b><span>2-ауысым</span></div></div></div>
-    <p class="sm mut" style="margin-top:10px">Кешігуге рұқсат: ${c.grace} минут</p>`;
+    <div class="stat" style="box-shadow:none;background:var(--warnbg);flex:1"><div class="ic" style="background:#fff">🌇</div><div><b style="font-size:20px">${c.s2[0]}–${c.s2[1]}</b><span>2-ауысым</span></div></div></div>`;
 }
 async function setLocation(){
   const b = $('#setLoc'); b.disabled = true; b.innerHTML = '<span class="spinner" style="border-top-color:#fff;width:16px;height:16px;border-width:2px"></span> Анықталуда…';
