@@ -617,7 +617,7 @@ function enterAdmin(){
   segBind('#rShift', v => { A.rshift = v; renderReport(); });
   $('#aDay').onchange = loadAdmin; $('#rFrom').onchange = loadAdmin; $('#rTo').onchange = loadAdmin;
   $$('[data-q]').forEach(b => b.onclick = () => setQuick(b.dataset.q));
-  $('#csvBtn').onclick = csv;
+  $('#csvBtn').onclick = excel;
   $('#pinToggle').onclick = () => { A.showPin = !A.showPin; renderTeachersA(); };
   $('#setLoc').onclick = setLocation;
   loadAdmin();
@@ -920,14 +920,88 @@ async function rotateQr(){
   try { await api('adminRotateQr', { auth:A.auth }); toast('Жаңа QR жасалды. Плакатты басып шығарыңыз.'); loadAdmin(true); } catch(e){ toast(e.message); }
 }
 function printView(title){ $('#printTitle').textContent = title; window.print(); }
-function csv(){
-  const R = A.data.report, q = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
-  const L = [['Есеп', fmtDate(R.from)+' — '+fmtDate(R.to)], [], ['Мұғалім','Сынып','Ауысым','Бөлім','Кабинет','Күн','Келмеді','Кешікті (рет)','Кешікті (мин)','Ерте кетті (рет)','Ерте кетті (мин)','Кетуін белгілемеді','Мектептен тыс уақыт (мин)']];
-  R.rows.forEach(s => { const t = tById(s.id); if (!inShift(t, A.rshift) || !inLang(t, A.rlang)) return; L.push([t.name,t.cls,t.shift,t.lang,t.cab,s.days,s.absent,s.late,s.lateMin,s.early,s.earlyMin,s.noLeave,s.lost]); });
-  L.push([], ['Күні','Мұғалім','Сынып','Не болды']);
-  R.incidents.forEach(([d,id,k,txt]) => { const t = tById(id); if (!inShift(t, A.rshift) || !inLang(t, A.rlang)) return; L.push([fmtDate(d), t.name, t.cls, txt]); });
-  const blob = new Blob(['﻿' + L.map(r => r.map(q).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `есеп_${R.from}_${R.to}.csv`; a.click();
+/* XLSX-START — кітапханасыз нағыз Excel (.xlsx) файлын жасау */
+function xlsxEsc(v){ return String(v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+function xlsxCol(i){ let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function xlsxSheet(sh){
+  const rows = sh.rows.map((r, ri) => `<row r="${ri+1}">${(r.c || []).map((v, ci) => {
+    if (v === '' || v == null) return '';
+    const ref = xlsxCol(ci) + (ri + 1), st = r.s ? ` s="${r.s}"` : '';
+    return typeof v === 'number' ? `<c r="${ref}"${st}><v>${v}</v></c>` : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xlsxEsc(v)}</t></is></c>`;
+  }).join('')}</row>`).join('');
+  const frz = sh.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : '';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${frz}<cols>${sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData></worksheet>`;
+}
+function xlsxBuild(sheets){
+  const NS = 'http://schemas.openxmlformats.org';
+  const files = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets>${sheets.map((sh,i)=>`<sheet name="${xlsxEsc(sh.name.slice(0,31))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    // Стильдер: 0 қалыпты, 1 тақырып жолы (ақ мәтін, көк фон), 2 үлкен тақырып, 3 қалың (жиынтық жол)
+    ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF036E99"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF036E99"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF6F9"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...sheets.map((sh,i) => [`xl/worksheets/sheet${i+1}.xml`, xlsxSheet(sh)]),
+  ];
+  return zipStore(files.map(([name, text]) => ({ name, data: new TextEncoder().encode(text) })));
+}
+// Сығусыз (store) ZIP — xlsx файлының «қорабы»
+function zipStore(files){
+  const T = zipStore.t || (zipStore.t = Array.from({length:256}, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }));
+  const crc = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = T[(c ^ d[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), c = crc(f.data), sz = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,0,2],[12,33,2],[14,c,4],[18,sz,4],[22,sz,4],[26,name.length,2],[28,0,2]].forEach(([o,v,n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    parts.push(new Uint8Array(h.buffer), name, f.data);
+    const cd = new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,0,2],[14,33,2],[16,c,4],[20,sz,4],[24,sz,4],[28,name.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,n]) => n === 4 ? cd.setUint32(o, v, true) : cd.setUint16(o, v, true));
+    central.push(new Uint8Array(cd.buffer), name);
+    off += 30 + name.length + sz;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,cdSize,4],[16,off,4],[20,0,2]].forEach(([o,v,n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+/* XLSX-END */
+
+// Есепті Excel-ге: әр бөлім (қазақ / орыс) — жеке парақ. Экрандағы сүзгілер (ауысым, бөлім, тақтайша) сақталады.
+function reportSheets(){
+  const R = A.data.report, f = A.repF;
+  const kinds = { absent:'Келмеген', late:'Кешіккен', early:'Ерте кеткен', noLeave:'Кетуін белгілемеген' };
+  const head = ['Мұғалім','Сынып','Ауысым','Кабинет','Күн','Келмеді','Кешікті (рет)','Кешікті (мин)','Ерте кетті (рет)','Ерте кетті (мин)','Кетуін белгілемеді','Мектептен тыс (мин)','Мектептен тыс уақыт'];
+  const period = fmtDate(R.from) + ' — ' + fmtDate(R.to);
+  const note = [A.rshift !== 'all' ? A.rshift + '-ауысым' : '', f !== 'all' ? 'тек: ' + kinds[f] : ''].filter(Boolean).join(' · ');
+  return [['қаз','Қазақ сыныптары'], ['орыс','Орыс сыныптары']].filter(([v]) => A.rlang === 'all' || A.rlang === v).map(([v, title]) => {
+    const isSec = t => (t.lang === 'орыс' ? 'орыс' : 'қаз') === v;
+    const rows = R.rows.map(s => ({ s, t: tById(s.id) }))
+      .filter(x => isSec(x.t) && inShift(x.t, A.rshift) && (f === 'all' || x.s[f] > 0))
+      .sort((a, b) => f === 'all' ? a.t.name.localeCompare(b.t.name, 'kk') : b.s[f] - a.s[f]);
+    const sum = k => rows.reduce((a, x) => a + x.s[k], 0);
+    const inc = R.incidents.filter(([d, id, k]) => { const t = tById(id); return isSec(t) && inShift(t, A.rshift) && (f === 'all' || k === f); });
+    const out = [
+      { s:2, c:[title + ' — есеп'] },
+      { c:['Кезең: ' + period + ' · мектеп күні: ' + R.days + (note ? ' · ' + note : '')] },
+      {},
+      { s:1, c:head },
+      ...rows.map(({ s, t }) => ({ c:[t.name, t.cls, t.shift, t.cab, s.days, s.absent, s.late, s.lateMin, s.early, s.earlyMin, s.noLeave, s.lost, fmtMin(s.lost)] })),
+      { s:3, c:['Барлығы: ' + rows.length + ' мұғалім', '', '', '', '', sum('absent'), sum('late'), sum('lateMin'), sum('early'), sum('earlyMin'), sum('noLeave'), sum('lost'), fmtMin(sum('lost'))] },
+      {},
+      { s:2, c:['Бұзушылықтар тізімі'] },
+      { s:1, c:['Күні', 'Мұғалім', 'Сынып', 'Не болды'] },
+      ...inc.map(([d, id, k, txt]) => { const t = tById(id); return { c:[fmtDate(d), t.name, t.cls, txt] }; }),
+    ];
+    if (!inc.length) out.push({ c:['Бұзушылық жоқ'] });
+    return { name: title, freeze: 4, cols: [36, 14, 9, 11, 7, 10, 13, 13, 15, 15, 17, 18, 20], rows: out };
+  });
+}
+function excel(){
+  const R = A.data.report;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(xlsxBuild(reportSheets()));
+  a.download = `есеп_${R.from}_${R.to}.xlsx`; document.body.append(a); a.click(); a.remove();
+  toast('Excel файлы жүктелді ✓');
 }
 
 /* ===================== ІСКЕ ҚОСУ ===================== */
