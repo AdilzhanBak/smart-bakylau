@@ -242,6 +242,17 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
         <label class="field"><span>Логин</span><input id="aUser" class="input" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
         <label class="field"><span>Құпиясөз</span><input id="aPass" class="input" type="password" autocomplete="current-password"></label>
         <button class="btn pri" style="width:100%;margin-top:18px;padding:14px" id="aLoginBtn">Кіру</button>
+        <p class="sm" style="text-align:center;margin-top:14px"><a href="#" id="aClaimLink">Сізге толық қолжетімділік берілді ме? Алғаш кіру →</a></p>
+      </form>
+      <form id="aClaimForm" class="hidden" style="text-align:left">
+        <div class="card" style="box-shadow:none;background:var(--warnbg);padding:12px 14px;font-size:13.5px">Әкімші сізге орын қалдырған болса, тегіңіз бен телефон нөміріңізді жазып, өзіңізге логин мен құпиясөз қойыңыз.</div>
+        <label class="field"><span>Тегіңіз</span><input id="cSur" class="input" autocomplete="family-name"></label>
+        <label class="field"><span>Телефон нөміріңіз</span><input id="cPhone" class="input" type="tel" inputmode="tel" placeholder="8 7__ ___ __ __"></label>
+        <label class="field"><span>Жаңа логин (латынша)</span><input id="cUser" class="input" autocapitalize="none" spellcheck="false" autocomplete="username"></label>
+        <label class="field"><span>Құпиясөз (кемінде 6 таңба)</span><input id="cPass" class="input" type="password" autocomplete="new-password"></label>
+        <label class="field"><span>Құпиясөзді қайталаңыз</span><input id="cPass2" class="input" type="password" autocomplete="new-password"></label>
+        <button class="btn gold" style="width:100%;margin-top:18px;padding:14px">Тіркеу және кіру</button>
+        <p class="sm" style="text-align:center;margin-top:14px"><a href="#" id="aBackLink">← Логинмен кіру</a></p>
       </form>
       <form id="aFirstForm" class="hidden" style="text-align:left">
         <div class="card" style="box-shadow:none;background:var(--warnbg);padding:12px 14px;font-size:13.5px">👋 Жүйеде әлі әкімші жоқ. <b>Бірінші әкімшіні</b> тіркеңіз — ол кейін басқа әкімшілерді қоса алады.</div>
@@ -354,11 +365,12 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
             <p class="mut sm" style="margin-top:12px">Уақытты өзгерту үшін Google кестедегі «Баптаулар» парағын түзетіңіз.</p>
           </div>
           <div class="card">
-            <h3>🔐 Әкімшілер</h3>
-            <p class="mut sm" style="margin:6px 0 10px">Әкімші бетіне кіре алатындар: директор, орынбасарлар.</p>
+            <h3>🔐 Толық қолжетімділік <span class="mut sm" id="admCount"></span></h3>
+            <p class="mut sm" style="margin:6px 0 10px">Әкімші бетіне (барлық сынып, барлық есеп) тек 5 адам кіре алады. Бос орынға адамның аты-жөні мен телефонын жазыңыз — ол «Алғаш кіру» арқылы өзі логин-құпиясөз қояды.</p>
             <table><tbody id="admBody"></tbody></table>
             <div class="row" style="margin-top:14px">
-              <button class="btn pri xs" onclick="addAdminDlg()">＋ Әкімші қосу</button>
+              <button class="btn pri xs" id="admSlotBtn" onclick="addSlotDlg()">＋ Орын беру (аты-жөні, телефон)</button>
+              <button class="btn ghost xs" id="admAddBtn" onclick="addAdminDlg()">＋ Логинмен қосу</button>
               <button class="btn ghost xs" onclick="passDlg()">🔑 Құпиясөзімді өзгерту</button>
             </div>
           </div>
@@ -641,12 +653,14 @@ const WD_KZ = ['', 'Дүйсенбі', 'Сейсенбі', 'Сәрсенбі', '
 const wdToday = () => ((tzParts().wd + 6) % 7) + 1;
 function dSave(){ localStorage.setItem('sb_duty_q', JSON.stringify(D.q)); }
 function dCache(me){ delete me.auth; T.me = me; try { localStorage.setItem('sb_duty_me', JSON.stringify(me)); } catch(_){} }
-function dCached(){ try { const c = JSON.parse(localStorage.getItem('sb_duty_me') || 'null'); return c && c.duty ? c : null; } catch(_){ return null; } }
+// Сақталған тізім тек бүгінге жарамды: басқа күні ол телефоннан өшіріледі
+function dCached(){ try { const c = JSON.parse(localStorage.getItem('sb_duty_me') || 'null'); if (c && c.duty && c.today === todayStr()) return c; localStorage.removeItem('sb_duty_me'); return null; } catch(_){ return null; } }
 const hmOf = t => { const p = tzParts(new Date(t)); return pad(p.h) + ':' + pad(p.mi); };
 const dNorm = n => String(n || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-const dActive = () => (T.me.duty.days || []).includes(wdToday());
+const dActive = () => !!(T.me.students && (T.me.duty.days || []).includes(wdToday()) && T.me.today === todayStr());
 async function dutyInit(){
   $('#teacher').classList.remove('hidden'); tickClocks();
+  dCached();
   if (!D.auth) return dLoginForm();
   try { const me = await api('dutyMe', { auth:D.auth }); dCache(me); applyCfg(me.cfg); renderDuty(); }
   catch(e){
@@ -658,7 +672,7 @@ function dLoginForm(){
   const body = $('#tBody');
   body.innerHTML = `<div class="card rise">
     <h2 style="font-size:20px">🚪 Кезекшінің кіруі</h2>
-    <p class="mut sm" style="margin:6px 0 4px">Әкімшіден алған логин мен құпиясөзді енгізіңіз. Белгі қою тек өз кезекші күніңізде ашылады.</p>
+    <p class="mut sm" style="margin:6px 0 4px">Әкімшіден алған логин мен құпиясөзді енгізіңіз. Жүйе сізге тек өз кезекші күніңізде ашылады.</p>
     <form id="dlForm">
       <label class="field"><span>Логин</span><input class="input" id="dlUser" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
       <label class="field"><span>Құпиясөз</span><input class="input" id="dlPass" type="password" autocomplete="current-password"></label>
@@ -688,7 +702,7 @@ function dLate(){
 function dClassOpts(sel, withAll){
   const cl = T.me.classes || [];
   return (withAll ? `<option value="">${withAll}</option>` : '') + [['қаз','Қазақ сыныптары'],['орыс','Орыс сыныптары']].map(([v,t]) => { const g = cl.filter(c => (c.lang === 'орыс' ? 'орыс' : 'қаз') === v);
-    return g.length ? `<optgroup label="${t}">${g.map(c => `<option value="${esc(c.key)}" ${c.key === sel ? 'selected' : ''}>${esc(c.cls)} — ${esc(c.teacher)}</option>`).join('')}</optgroup>` : ''; }).join('');
+    return g.length ? `<optgroup label="${t}">${g.map(c => `<option value="${esc(c.key)}" ${c.key === sel ? 'selected' : ''}>${esc(c.cls)}</option>`).join('')}</optgroup>` : ''; }).join('');
 }
 function renderDuty(){
   const m = T.me, d = m.duty, body = $('#tBody'), active = dActive();
@@ -696,7 +710,7 @@ function renderDuty(){
       <div class="who"><div class="avatar">${esc(initials(d.name))}</div>
         <div class="grow"><h2>${esc(d.name)}</h2><div class="mut sm">🚪 Кезекші${d.pos ? ' · ' + esc(d.pos) : ''}</div><div class="mut sm">Кезекші күні: <b>${esc(d.daysText || '—')}</b></div></div></div>
       <div id="dStat" style="margin-top:10px"></div>
-      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn ghost xs" id="dPw">🔑 Құпиясөзді ауыстыру</button><button class="btn ghost xs" id="dOut">Шығу</button></div>
+      <div class="row" style="margin-top:10px;justify-content:flex-end">${active ? '<button class="btn ghost xs" id="dPw">🔑 Құпиясөзді ауыстыру</button>' : ''}<button class="btn ghost xs" id="dOut">Шығу</button></div>
     </div>
     ${active ? `<div class="card rise" style="margin-top:14px">
       <input class="input" id="dSearch" placeholder="🔎 Оқушының аты-жөні бойынша іздеу" autocomplete="off" value="${esc(D.search)}">
@@ -705,10 +719,10 @@ function renderDuty(){
       <div class="row" style="margin-top:12px;justify-content:center"><button class="btn ghost" id="dNew">＋ Тізімде жоқ оқушы</button></div>
     </div>
     <p class="mut sm" style="text-align:center;margin-top:12px">Кешіккен оқушыны тауып, «⏰ Кешікті» басыңыз — уақыты басқан сәтте жазылады. Интернет болмаса да белгілей беріңіз: белгілер телефонда сақталып, интернет қосылғанда өзі жіберіледі.</p>`
-    : `<div class="card rise" style="margin-top:14px;background:var(--warnbg)"><b>Бүгін (${WD_KZ[wdToday()]}) сіздің кезекші күніңіз емес.</b><p class="sm" style="margin-top:6px">Оқушыларды белгілеу тек <b>${esc(d.daysText || '—')}</b> күні ашылады.</p></div>`}
+    : `<div class="card rise" style="margin-top:14px;background:var(--warnbg)"><b>Бүгін (${WD_KZ[wdToday()]}) сіздің кезекші күніңіз емес.</b><p class="sm" style="margin-top:6px">Жүйе сізге тек <b>${esc(d.daysText || '—')}</b> күні ашылады.</p></div>`}
   </div>`;
   $('#dOut').onclick = () => dLogout(false);
-  $('#dPw').onclick = dPwDlg;
+  if ($('#dPw')) $('#dPw').onclick = dPwDlg;
   if (active){
     $('#dSearch').oninput = e => { D.search = e.target.value; dList(); };
     $('#dCls').onchange = e => { D.cls = e.target.value; D.search = ''; $('#dSearch').value = ''; dList(); };
@@ -749,17 +763,17 @@ function dStat(){
 }
 function dList(){
   const el = $('#dList'); if (!el) return;
-  const m = T.me, late = dLate(), me = 'Кезекші: ' + m.duty.name, s = dNorm(D.search);
+  const m = T.me, late = dLate(), s = dNorm(D.search);
   let rows, title = '';
   if (s.length >= 2) { rows = m.students.filter(x => dNorm(x.name).includes(s)).slice(0, 40); title = `Іздеу: ${rows.length} оқушы`; }
-  else if (D.cls) { const [tid, cls] = D.cls.split('|'); rows = m.students.filter(x => x.tid === tid && x.cls === cls).sort((a,b) => a.name.localeCompare(b.name,'kk')); title = `${cls} сыныбы: ${rows.length} оқушы`; }
+  else if (D.cls) { const cls = D.cls.split('|')[1]; rows = m.students.filter(x => x.key === D.cls).sort((a,b) => a.name.localeCompare(b.name,'kk')); title = `${cls} сыныбы: ${rows.length} оқушы`; }
   else { rows = m.students.filter(x => late[x.id]).sort((a,b) => late[b.id].time.localeCompare(late[a.id].time)); title = 'Бүгін кешіккендер'; }
   const newQ = D.q.filter(q => !q.id), home = !D.cls && s.length < 2;
   el.innerHTML = `<div class="mut sm" style="margin:6px 0">${title}</div>` +
     (home ? newQ.map(q => `<div class="stu"><div class="nm"><b>${esc(q.name)}</b><span class="mut sm">${esc(q.cls)} · жаңа оқушы</span></div><div class="act"><span class="chip c-warn">⏳ ${hmOf(q.t)}</span></div></div>`).join('') : '') +
     (rows.map(x => { const r = late[x.id]; return `<div class="stu">
-      <div class="nm"><b>${esc(x.name)}</b><span class="mut sm">${esc(x.cls)}${x.status === 'pending' ? ' · расталмаған' : ''}</span></div>
-      <div class="act">${r ? `<span class="chip c-warn">${r.q ? '⏳ ' : ''}Кешікті ${esc(r.time)}</span>${!r.q && r.by === me ? `<button class="btn xs ghost" data-du="${esc(x.id)}" title="Қате белгіні алып тастау">↺</button>` : ''}`
+      <div class="nm"><b>${esc(x.name)}</b><span class="mut sm">${esc(x.cls)}</span></div>
+      <div class="act">${r ? `<span class="chip c-warn">${r.q ? '⏳ ' : ''}Кешікті ${esc(r.time)}</span>${!r.q && r.mine ? `<button class="btn xs ghost" data-du="${esc(x.id)}" title="Қате белгіні алып тастау">↺</button>` : ''}`
         : `<button class="btn xs" style="background:var(--warnbg);color:var(--warn)" data-dl="${esc(x.id)}">⏰ Кешікті</button>`}</div></div>`; }).join('')
     || (home && newQ.length ? '' : `<p class="empty">${s.length >= 2 ? 'Табылмады. Тізімде жоқ болса — «＋ Тізімде жоқ оқушы».' : D.cls ? 'Бұл сыныпта әлі оқушы жоқ. «＋ Тізімде жоқ оқушы» арқылы қосыңыз.' : 'Бүгін әзірге ешкім белгіленбеген. Сыныпты таңдаңыз не атын іздеңіз.'}</p>`));
   $$('[data-dl]').forEach(b => b.onclick = () => dMark(b.dataset.dl));
@@ -792,7 +806,7 @@ function dNewDlg(){
     const c = T.me.classes.find(z => z.key === sel.value), name = m.querySelector('#nName').value.replace(/\s+/g, ' ').trim();
     if (!c) return toast('Сыныбын таңдаңыз');
     if (name.split(' ').length < 2 || name.length < 5) return toast('Тегі мен атын толық жазыңыз');
-    const same = T.me.students.find(x => x.tid === c.key.split('|')[0] && x.cls === c.cls && dNorm(x.name) === dNorm(name));
+    const same = T.me.students.find(x => x.key === c.key && dNorm(x.name) === dNorm(name));
     if (same){ m.remove(); return dMark(same.id); }
     const shift = c.needShift ? m.querySelector('#nSh').value : (c.shift === '2' ? '2' : '1');
     if (dTooEarly(shift)) return;
@@ -1254,6 +1268,14 @@ function adminInit(){
     try { const r = await api('adminFirst', { name: $('#fName').value, login: $('#fUser').value, password: $('#fPass').value }); toast('Әкімші тіркелді ✓'); setAuth(r); }
     catch(err){ toast(err.message, 5000); }
   };
+  $('#aClaimLink').onclick = e => { e.preventDefault(); $('#aLoginForm').classList.add('hidden'); $('#aClaimForm').classList.remove('hidden'); };
+  $('#aBackLink').onclick = e => { e.preventDefault(); $('#aClaimForm').classList.add('hidden'); $('#aLoginForm').classList.remove('hidden'); };
+  $('#aClaimForm').onsubmit = async e => {
+    e.preventDefault();
+    if ($('#cPass').value !== $('#cPass2').value) return toast('Құпиясөздер сәйкес келмейді');
+    try { const r = await api('adminClaim', { surname: $('#cSur').value, phone: $('#cPhone').value, login: $('#cUser').value, password: $('#cPass').value }); toast('Тіркелдіңіз ✓'); setAuth(r); }
+    catch(err){ toast(err.message, 6000); }
+  };
 }
 function setAuth(r){ A.auth = r.auth; localStorage.setItem('sb_auth', r.auth); enterAdmin(); }
 function logout(){ localStorage.removeItem('sb_auth'); location.reload(); }
@@ -1362,8 +1384,31 @@ async function delTeacher(id){
   try { await api('adminDeleteTeacher', { auth:A.auth, id }); toast('Өшірілді'); loadAdmin(true); } catch(e){ toast(e.message); }
 }
 function renderAdmins(){
-  $('#admBody').innerHTML = A.data.admins.map(a => `<tr><td><div class="tname"><div class="avatar" style="background:linear-gradient(135deg,var(--aqua),var(--teal));color:#fff">${esc(initials(a.name))}</div><div><b>${esc(a.name)}</b><span class="mut sm">${esc(a.login)}</span></div></div></td>
-    <td style="text-align:right">${a.login===A.data.me.login ? '<span class="chip c-ok">Сіз</span>' : `<button class="btn xs danger" onclick="delAdmin('${esc(a.login)}')">Өшіру</button>`}</td></tr>`).join('');
+  const d = A.data, slots = d.slots || [], max = d.admMax || 5, used = d.admins.length + slots.length, free = Math.max(0, max - used);
+  const fmtPh = p => p ? '8 ' + p.slice(0,3) + ' ' + p.slice(3,6) + ' ' + p.slice(6,8) + ' ' + p.slice(8) : '';
+  $('#admCount').textContent = `(${used}/${max})`;
+  $('#admBody').innerHTML = d.admins.map(a => `<tr><td><div class="tname"><div class="avatar" style="background:linear-gradient(135deg,var(--aqua),var(--teal));color:#fff">${esc(initials(a.name))}</div><div><b>${esc(a.name)}</b><span class="mut sm">${esc(a.login)}</span></div></div></td>
+    <td style="text-align:right">${a.login===d.me.login ? '<span class="chip c-ok">Сіз</span>' : `<button class="btn xs danger" onclick="delAdmin('${esc(a.login)}')">Өшіру</button>`}</td></tr>`).join('') +
+    slots.map(a => `<tr><td><div class="tname"><div class="avatar" style="background:var(--warnbg);color:#8A5A00">${esc(initials(a.name))}</div><div><b>${esc(a.name)}</b><span class="mut sm">${esc(fmtPh(a.phone))} · әлі кірмеген</span></div></div></td>
+    <td style="text-align:right"><button class="btn xs danger" onclick="delSlot('${esc(a.phone)}')">Өшіру</button></td></tr>`).join('') +
+    Array.from({ length: free }, (_, i) => `<tr><td class="mut sm">${used + i + 1}. Бос орын</td><td></td></tr>`).join('');
+  $('#admSlotBtn').disabled = $('#admAddBtn').disabled = !free;
+}
+function addSlotDlg(){
+  const m = modal(`<h3>＋ Толық қолжетімділік беру</h3>
+    <label class="field"><span>Тегі, аты (әкесінің аты)</span><input class="input" id="sName" placeholder="Мысалы: Сейітқали Айгүл Маратқызы"></label>
+    <label class="field"><span>Телефон нөмірі</span><input class="input" id="sPhone" type="tel" inputmode="tel" placeholder="8 7__ ___ __ __"></label>
+    <p class="mut sm">Ол адам әкімші бетінде «Алғаш кіру» басып, тегі мен осы телефонды жазады да, өзіне логин-құпиясөз қояды.</p>
+    <div class="row" style="margin-top:20px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Сақтау</button></div>`);
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('[data-ok]').onclick = async () => {
+    try { await api('adminAddSlot', { auth:A.auth, name:$('#sName').value, phone:$('#sPhone').value }); m.remove(); toast('Орын берілді ✓'); loadAdmin(true); }
+    catch(e){ toast(e.message, 5000); }
+  };
+}
+async function delSlot(phone){
+  if (!confirm('Бұл орын босатылсын ба?')) return;
+  try { await api('adminDeleteSlot', { auth:A.auth, phone }); toast('Өшірілді'); loadAdmin(true); } catch(e){ toast(e.message); }
 }
 function addAdminDlg(){
   const m = modal(`<h3>＋ Жаңа әкімші</h3>
