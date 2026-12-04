@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Уақытша эмблема. Нақты эмблеманы осы папкаға emblem.png деп сақтасаңыз, сол көрсетіледі. -->
+  <g stroke-linejoin="round">
+    <!-- жапырақтар -->
+    <path d="M100 8 C88 30 88 52 100 72 C112 52 112 30 100 8Z" fill="none" stroke="#ee1c73" stroke-width="5"/>
+    <path d="M100 8 C112 30 112 52 100 72" fill="none" stroke="#1797b4" stroke-width="5"/>
+    <path d="M58 30 C66 54 82 70 98 76 C92 58 78 40 58 30Z" fill="none" stroke="#ee1c73" stroke-width="5"/>
+    <path d="M142 30 C134 54 118 70 102 76 C108 58 122 40 142 30Z" fill="none" stroke="#1797b4" stroke-width="5"/>
+    <!-- кітап, сол жақ -->
+    <path d="M38 52 L60 58 L72 140 L44 96Z" fill="#f8c524"/>
+    <path d="M14 76 L46 76 L58 128 C70 132 84 140 94 156 L96 176 C70 160 44 150 34 146Z" fill="#ee1c73"/>
+    <path d="M46 76 L60 76 C74 84 84 92 88 104 L94 154 C84 140 70 132 58 128Z" fill="#ec6f60"/>
+    <path d="M60 58 L84 70 L96 166 L88 104 C84 92 74 84 60 76Z" fill="#f8c524"/>
+    <!-- кітап, оң жақ -->
+    <path d="M162 52 L140 58 L128 140 L156 96Z" fill="#97d3e0"/>
+    <path d="M186 76 L154 76 L142 128 C130 132 116 140 106 156 L104 176 C130 160 156 150 166 146Z" fill="#1797b4"/>
+    <path d="M154 76 L140 76 C126 84 116 92 112 104 L106 154 C116 140 130 132 142 128Z" fill="#036e99"/>
+    <path d="M140 58 L116 70 L104 166 L112 104 C116 92 126 84 140 76Z" fill="#97d3e0"/>
+  </g>
+  <text x="100" y="196" text-anchor="middle" font-family="Montserrat,Arial,sans-serif" font-weight="800" font-size="19" letter-spacing="1"><tspan fill="#ee1c73">SM</tspan><tspan fill="#f8c524">ART</tspan><tspan fill="#1797b4"> BILIM</tspan></text>
+</svg>

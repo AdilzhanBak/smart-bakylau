@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1f4e">
+<title>Smart Білім — Сынып жетекшілер</title>
+<link rel="icon" href="emblem.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  /* ⚙️ Google скриптінің сілтемесі (Орнату нұсқаулығының 3-қадамы). Тек осы жолды өзгертіңіз. */
+  const API_URL = 'https://script.google.com/macros/s/AKfycbw-Lsbqbrn1RFP6_87Ay4xPEyR6d77oCtsdaDYtGKyCdIn-UimZa4ey7Znv7WxRpeJW/exec';
+</script>
+<style>
+:root{
+  /* Smart Bilim эмблемасының түстері */
+  --pink:#ee1c73; --yellow:#f8c524; --teal:#1797b4; --aqua:#97d3e0; --deep:#036e99; --coral:#ec6f60;
+  --navy:#034866; --navy2:#036e99; --blue:#1797b4; --sky:#e6f5f9;
+  --gold:#f8c524; --gold2:#ffe07a; --ink:#0f2533; --mut:#5f7380; --line:#e2ecf0;
+  --bg:#f4f8fa; --card:#fff;
+  --ok:#139a63; --okbg:#e2f6ec; --bad:#ee1c73; --badbg:#fde7f0; --warn:#d48a00; --warnbg:#fff5d6; --info:#1797b4; --infobg:#e6f5f9;
+  --r:18px; --sh:0 10px 30px -12px rgba(3,72,102,.25), 0 2px 6px rgba(3,72,102,.06);
+  --head:'Montserrat',system-ui,sans-serif; --body:'Inter','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{font-family:var(--body);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.hidden{display:none!important}
+h1,h2,h3,.h{font-family:var(--head);letter-spacing:-.01em}
+.mut{color:var(--mut)} .sm{font-size:13px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+
+/* ---------- Ортақ компоненттер ---------- */
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:11px 18px;font-weight:600;cursor:pointer;background:var(--sky);color:var(--blue);transition:transform .12s,box-shadow .2s,background .2s;text-decoration:none;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:linear-gradient(135deg,var(--blue),var(--navy2));color:#fff;box-shadow:0 8px 20px -8px rgba(23,151,180,.7)}
+.btn.gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--navy);box-shadow:0 8px 20px -8px rgba(245,184,46,.8)}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.danger{background:var(--badbg);color:var(--bad)}
+.btn.xs{padding:6px 10px;font-size:13px;border-radius:9px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.c-ok{background:var(--okbg);color:var(--ok)} .c-bad{background:var(--badbg);color:var(--bad)}
+.c-warn{background:var(--warnbg);color:var(--warn)} .c-info{background:var(--infobg);color:var(--info)} .c-mut{background:#eef1f6;color:var(--mut)}
+.input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;outline:none;transition:border .2s,box-shadow .2s}
+.input:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(23,151,180,.15)}
+.emblem{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:18px;padding:6px;box-shadow:0 8px 20px -6px rgba(0,0,0,.35)}
+.stripe{display:flex;height:5px}
+.stripe i{flex:1}.stripe i:nth-child(1){background:var(--pink)}.stripe i:nth-child(2){background:var(--yellow)}.stripe i:nth-child(3){background:var(--aqua)}.stripe i:nth-child(4){background:var(--teal)}
+.spinner{width:22px;height:22px;border:3px solid rgba(23,151,180,.2);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.rise{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:var(--sh);z-index:99;font-weight:500;animation:rise .3s both;max-width:90vw}
+
+/* ---------- Брендтік бас ---------- */
+.hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(900px 420px at 95% -20%,rgba(238,28,115,.55) 0%,transparent 60%),radial-gradient(700px 380px at -10% 120%,rgba(248,197,36,.45) 0%,transparent 60%),radial-gradient(800px 500px at 40% 0%,#1797b4 0%,transparent 70%),linear-gradient(160deg,#036e99,#034866 65%,#022f45)}
+.hero::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;z-index:2;background:linear-gradient(90deg,var(--pink) 0 25%,var(--yellow) 25% 50%,var(--aqua) 50% 75%,var(--teal) 75%)}
+.hero::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(to bottom,#000,transparent);pointer-events:none}
+.brand{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+.brand b{display:block;font-family:var(--head);font-weight:800;font-size:18px;letter-spacing:.01em}
+.brand small{display:block;opacity:.75;font-size:12.5px;margin-top:2px}
+.gold-text{background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ================= МҰҒАЛІМ БЕТІ ================= */
+#teacher .hero{padding:22px 20px 90px;border-radius:0 0 32px 32px}
+#teacher .clock{position:relative;z-index:1;margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end}
+#teacher .clock .t{font-family:var(--head);font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+#teacher .clock .d{opacity:.8;font-size:14px;text-align:right}
+#teacher main{max-width:480px;margin:-64px auto 0;padding:0 16px 40px;position:relative;z-index:2}
+.who{display:flex;gap:14px;align-items:center}
+.avatar{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-family:var(--head);font-weight:800;color:var(--navy);background:linear-gradient(135deg,var(--gold2),var(--gold));flex:none}
+.who h2{font-size:18px}
+.big-wrap{display:grid;place-items:center;padding:28px 0 8px}
+.big{position:relative;width:200px;height:200px;border-radius:50%;border:0;cursor:pointer;color:#fff;font-family:var(--head);font-weight:900;font-size:22px;letter-spacing:.04em;display:grid;place-items:center;text-align:center;line-height:1.15;transition:transform .15s}
+.big small{display:block;font-family:var(--body);font-weight:500;font-size:12.5px;letter-spacing:0;opacity:.85;margin-top:6px}
+.big.in{background:radial-gradient(circle at 30% 25%,#3ddc8f,#11935a 70%);box-shadow:0 18px 40px -12px rgba(17,147,90,.7),inset 0 -8px 20px rgba(0,0,0,.15)}
+.big.out{background:radial-gradient(circle at 30% 25%,#ff6fa8,#d3115f 70%);box-shadow:0 18px 40px -12px rgba(238,28,115,.7),inset 0 -8px 20px rgba(0,0,0,.15)}
+.big::before,.big::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid currentColor;opacity:0;animation:pulse 2.4s ease-out infinite}
+.big.in::before,.big.in::after{color:#22b86f}.big.out::before,.big.out::after{color:#ee1c73}
+.big::after{animation-delay:1.2s}
+@keyframes pulse{0%{transform:scale(.9);opacity:.6}100%{transform:scale(1.25);opacity:0}}
+.big:active{transform:scale(.96)}
+.alt{display:block;margin:14px auto 0;background:none;border:0;color:var(--mut);text-decoration:underline;cursor:pointer;font-size:14px}
+.timeline{list-style:none;padding:0;margin-top:8px}
+.timeline li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.timeline li:last-child{border:0}
+.dot{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px;flex:none}
+.scan{text-align:center;padding:26px 20px}
+.scan-ico{width:120px;height:120px;margin:0 auto 18px;border-radius:28px;background:var(--sky);display:grid;place-items:center;position:relative;overflow:hidden}
+.scan-ico::after{content:"";position:absolute;left:12px;right:12px;height:3px;background:var(--gold);box-shadow:0 0 12px var(--gold);animation:scanline 2s ease-in-out infinite}
+@keyframes scanline{0%,100%{top:18px}50%{top:98px}}
+.pin{letter-spacing:.6em;text-align:center;font-family:var(--head);font-weight:800;font-size:28px;padding:14px}
+.result{text-align:center;padding:30px 20px}
+.check{width:110px;height:110px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font-size:54px;color:#fff;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+.steps{display:grid;gap:10px;margin-top:14px;text-align:left}
+.steps div{display:flex;gap:10px;align-items:center;font-size:14px}
+.steps span{width:26px;height:26px;border-radius:8px;background:var(--sky);color:var(--blue);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+
+/* ================= QR ПЛАКАТ (басып шығару) ================= */
+#poster{display:none}
+@media print{
+  body.poster-mode > *:not(#poster){display:none!important}
+  body.poster-mode #poster{display:flex!important}
+  @page{size:A4;margin:0}
+}
+#poster{width:210mm;height:296mm;flex-direction:column;align-items:center;justify-content:space-between;padding:14mm 16mm;text-align:center;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative}
+#poster::before{content:"";position:absolute;top:0;left:0;right:0;height:6mm;background:linear-gradient(90deg,var(--pink) 0 25%,var(--yellow) 25% 50%,var(--aqua) 50% 75%,var(--teal) 75%)}
+#poster::after{content:"";position:absolute;bottom:0;left:0;right:0;height:6mm;background:linear-gradient(90deg,var(--teal) 0 25%,var(--aqua) 25% 50%,var(--yellow) 50% 75%,var(--pink) 75%)}
+#poster .p-logo{width:52mm;margin-top:4mm}
+#poster h1{font-family:var(--head);font-weight:900;font-size:30pt;line-height:1.1;color:var(--deep)}
+#poster h1 em{font-style:normal;color:var(--pink)}
+#poster .p-qr{padding:7mm;border-radius:10mm;border:2.5mm solid var(--yellow);background:#fff}
+#poster .p-qr img,#poster .p-qr canvas{width:105mm!important;height:105mm!important}
+#poster .p-steps{display:flex;gap:6mm;justify-content:center;font-size:12pt;text-align:left}
+#poster .p-steps div{flex:1;background:var(--sky);border-radius:5mm;padding:4mm 5mm}
+#poster .p-steps b{display:block;font-family:var(--head);color:var(--pink);font-size:18pt}
+#poster .p-foot{font-size:10pt;color:var(--mut);margin-bottom:3mm}
+.qr-prev{width:150px;height:150px;padding:8px;background:#fff;border-radius:14px;border:3px solid var(--yellow)}
+.qr-prev img,.qr-prev canvas{width:100%!important;height:100%!important}
+
+/* ================= ӘКІМШІ ================= */
+#admin .hero{padding:18px 28px 0}
+.topbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;position:relative;z-index:1}
+.tabs{display:flex;gap:4px;margin-top:18px;position:relative;z-index:1;overflow-x:auto}
+.tabs button{background:transparent;border:0;color:rgba(255,255,255,.7);padding:12px 18px;font-weight:600;border-radius:12px 12px 0 0;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--bg);color:var(--navy)}
+.tabs button:not(.on):hover{color:#fff;background:rgba(255,255,255,.08)}
+#admin main{max-width:1280px;margin:0 auto;padding:24px 28px 60px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:20px}
+.stat{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:18px;display:flex;gap:14px;align-items:center;position:relative;overflow:hidden}
+.stat .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;flex:none}
+.stat b{font-family:var(--head);font-size:28px;font-weight:800;display:block;line-height:1}
+.stat span{color:var(--mut);font-size:13px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.seg{display:inline-flex;background:#e9eef7;border-radius:12px;padding:4px}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;font-weight:600;color:var(--mut);cursor:pointer}
+.seg button.on{background:#fff;color:var(--navy);box-shadow:0 2px 6px rgba(10,31,78,.12)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:600;text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14.5px}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:#f8faff}
+.tname{display:flex;gap:12px;align-items:center}
+.tname .avatar{width:38px;height:38px;border-radius:12px;font-size:13px}
+.tname b{display:block}
+.tl{position:relative;height:12px;border-radius:99px;background:#eef1f6;min-width:180px;overflow:hidden}
+.tl i{position:absolute;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#2fc77e,#15a160)}
+.tl em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--navy)}
+.tl-l{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:3px}
+.bar{height:8px;border-radius:99px;background:#eef1f6;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--warn),var(--bad));border-radius:99px}
+.num{font-family:var(--head);font-weight:700}
+.empty{text-align:center;padding:40px;color:var(--mut)}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login .card{width:min(400px,100%);text-align:center;padding:34px 28px;color:var(--ink);position:relative;z-index:3}
+.pincards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.pincard{border:2px dashed var(--line);border-radius:16px;padding:16px;display:flex;gap:12px;align-items:center;break-inside:avoid}
+.pincard .pin-v{font-family:var(--head);font-weight:800;font-size:22px;letter-spacing:.2em;color:var(--navy)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr} #admin main{padding:16px} .tl{min-width:120px}}
+.scroll{overflow-x:auto}
+@media print{
+  .hero,.toolbar,.noprint,.tabs{display:none!important}
+  body{background:#fff} .card,.stat{box-shadow:none;border:1px solid #ddd}
+  .print-head{display:flex!important}
+}
+.modal{position:fixed;inset:0;background:rgba(3,40,60,.55);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:50;padding:16px;animation:rise .25s both}
+.modal .card{width:min(520px,100%);max-height:90vh;overflow:auto}
+.field{display:block;margin-top:12px}
+.field span{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:6px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.me-chip{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 6px 6px 14px;font-size:13px;position:relative;z-index:1}
+.me-chip button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-weight:600}
+.print-head{display:none;align-items:center;gap:14px;margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<!-- ======================= МҰҒАЛІМ ======================= -->
+<div id="teacher" class="hidden">
+  <header class="hero">
+    <div class="brand">
+      <img class="emblem" src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" alt="">
+      <div><b class="sname">Smart Білім мектебі</b><small class="saddr">Батыс-2, 50Н</small></div>
+    </div>
+    <div class="clock"><div class="t" data-clock>--:--</div><div class="d" data-date></div></div>
+  </header>
+  <main id="tBody"><div class="card rise" style="display:grid;place-items:center;padding:40px"><div class="spinner"></div></div></main>
+</div>
+
+<!-- ======================= ӘКІМШІ ======================= -->
+<div id="admin" class="hidden">
+  <div id="aLogin" class="login hero">
+    <div class="card rise">
+      <img class="emblem" style="width:90px;height:auto;margin:0 auto 14px;display:block" src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" alt="">
+      <h2 class="sname" style="font-size:22px">Smart Білім мектебі</h2>
+      <p class="mut" style="margin:6px 0 22px">Сынып жетекшілерді бақылау — әкімші</p>
+      <form id="aLoginForm" style="text-align:left">
+        <label class="field"><span>Логин</span><input id="aUser" class="input" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label class="field"><span>Құпиясөз</span><input id="aPass" class="input" type="password" autocomplete="current-password"></label>
+        <button class="btn pri" style="width:100%;margin-top:18px;padding:14px" id="aLoginBtn">Кіру</button>
+      </form>
+      <form id="aFirstForm" class="hidden" style="text-align:left">
+        <div class="card" style="box-shadow:none;background:var(--warnbg);padding:12px 14px;font-size:13.5px">👋 Жүйеде әлі әкімші жоқ. <b>Бірінші әкімшіні</b> тіркеңіз — ол кейін басқа әкімшілерді қоса алады.</div>
+        <label class="field"><span>Аты-жөні</span><input id="fName" class="input" placeholder="Мысалы: Бақбергенұлы Әділжан"></label>
+        <label class="field"><span>Логин (латынша)</span><input id="fUser" class="input" placeholder="мысалы: director" autocapitalize="none" spellcheck="false" autocomplete="username"></label>
+        <label class="field"><span>Құпиясөз (кемінде 6 таңба)</span><input id="fPass" class="input" type="password" autocomplete="new-password"></label>
+        <label class="field"><span>Құпиясөзді қайталаңыз</span><input id="fPass2" class="input" type="password" autocomplete="new-password"></label>
+        <button class="btn gold" style="width:100%;margin-top:18px;padding:14px">Тіркеу және кіру</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="aApp" class="hidden">
+    <header class="hero">
+      <div class="topbar">
+        <div class="brand grow">
+          <img class="emblem" src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" alt="">
+          <div><b class="sname">Smart Білім мектебі</b><small>Сынып жетекшілерді бақылау жүйесі</small></div>
+        </div>
+        <div style="text-align:right;position:relative;z-index:1"><div class="h" style="font-size:26px;font-weight:800" data-clock>--:--</div><div class="sm" style="opacity:.75" data-date></div></div>
+        <div class="me-chip noprint">👤 <span id="meName"></span><button onclick="logout()">Шығу</button></div>
+      </div>
+      <nav class="tabs" id="aTabs">
+        <button data-t="day" class="on">📋 Күндік бақылау</button>
+        <button data-t="report">📊 Есеп</button>
+        <button data-t="bad">🚨 Күдікті әрекеттер <span id="badCount"></span></button>
+        <button data-t="teachers">👩‍🏫 Мұғалімдер</button>
+        <button data-t="settings">⚙️ Баптау</button>
+      </nav>
+    </header>
+
+    <main>
+      <div class="print-head"><img class="emblem" src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" alt=""><div><h2 class="sname">Smart Білім мектебі</h2><div id="printTitle" class="mut"></div></div></div>
+
+      <!-- Күндік -->
+      <section data-s="day">
+        <div class="toolbar">
+          <input type="date" id="aDay" class="input" style="width:auto">
+          <div class="seg" id="aShift"><button data-v="all" class="on">Барлығы</button><button data-v="1">1-ауысым</button><button data-v="2">2-ауысым</button></div>
+          <div class="seg" id="aLang"><button data-v="all" class="on">Барлық бөлім</button><button data-v="қаз">Қазақ</button><button data-v="орыс">Орыс</button></div>
+          <div class="grow"></div>
+          <span class="mut sm" id="aUpd"></span>
+          <button class="btn ghost xs" onclick="loadAdmin()">↻ Жаңарту</button>
+          <button class="btn ghost xs" onclick="printView('Күндік бақылау: '+fmtDate(A.data.day))">🖨 Басып шығару</button>
+        </div>
+        <div class="stats" id="aStats"></div>
+        <div class="card scroll" style="padding:8px 12px">
+          <table><thead><tr><th>Сынып жетекші</th><th>Ауысым</th><th>Келді</th><th>Кетті</th><th style="min-width:200px">Мектепте болған уақыт</th><th>Күйі</th></tr></thead><tbody id="aDayBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- Есеп -->
+      <section data-s="report" class="hidden">
+        <div class="toolbar">
+          <input type="date" id="rFrom" class="input" style="width:auto"> — <input type="date" id="rTo" class="input" style="width:auto">
+          <button class="btn ghost xs" data-q="week">Осы апта</button>
+          <button class="btn ghost xs" data-q="month">Осы ай</button>
+          <button class="btn ghost xs" data-q="last">Өткен ай</button>
+          <div class="seg" id="rShift"><button data-v="all" class="on">Барлығы</button><button data-v="1">1</button><button data-v="2">2</button></div>
+          <div class="seg" id="rLang"><button data-v="all" class="on">Барлық бөлім</button><button data-v="қаз">Қаз</button><button data-v="орыс">Орыс</button></div>
+          <div class="grow"></div>
+          <button class="btn ghost xs" id="csvBtn">⬇ Excel</button>
+          <button class="btn ghost xs" onclick="printView('Есеп: '+fmtDate(A.data.report.from)+' — '+fmtDate(A.data.report.to))">🖨 Басып шығару</button>
+        </div>
+        <div class="stats" id="rStats"></div>
+        <div class="card scroll" style="padding:8px 12px;margin-bottom:20px">
+          <table><thead><tr><th>Сынып жетекші</th><th>Ауысым</th><th>Күн</th><th>Келмеді</th><th>Кешікті</th><th>Ерте кетті</th><th>Кетуін белгілемеді</th><th style="min-width:160px">Мектептен тыс уақыт</th></tr></thead><tbody id="rBody"></tbody></table>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:12px">Бұзушылықтар тізімі</h3>
+          <div class="scroll"><table><thead><tr><th>Күні</th><th>Мұғалім</th><th>Не болды</th></tr></thead><tbody id="rInc"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- Күдікті -->
+      <section data-s="bad" class="hidden">
+        <div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#fff,#fff6f5)">
+          <div class="row"><div style="font-size:30px">🚨</div><div class="grow"><h3>Күдікті әрекеттер</h3><p class="mut sm">Мектептен тыс жерден белгі қоюға тырысу, ескі QR, қате PIN, басқа телефоннан кіру — бәрі осында жазылады.</p></div></div>
+        </div>
+        <div class="card scroll" style="padding:8px 12px"><table><thead><tr><th>Уақыты</th><th>Мұғалім</th><th>Себебі</th><th>Қашықтық</th><th>GPS дәлдігі</th></tr></thead><tbody id="badBody"></tbody></table></div>
+      </section>
+
+      <!-- Мұғалімдер -->
+      <section data-s="teachers" class="hidden">
+        <div class="toolbar">
+          <button class="btn pri xs" onclick="editTeacher()">＋ Мұғалім қосу</button>
+          <button class="btn ghost xs" onclick="bulkTeachers()">📋 Тізіммен қосу</button>
+          <span class="mut sm grow" id="tCount"></span>
+          <button class="btn ghost xs" id="pinToggle">👁 PIN көрсету</button>
+          <button class="btn gold xs" onclick="printCards()">🖨 PIN карточкалары</button>
+        </div>
+        <div class="card scroll" style="padding:8px 12px"><table><thead><tr><th>Сынып жетекші</th><th>Ауысым</th><th>Телефон</th><th>PIN</th><th>Телефоны</th><th></th></tr></thead><tbody id="tBodyA"></tbody></table></div>
+        <div id="cards" class="pincards hidden" style="margin-top:20px"></div>
+      </section>
+
+      <!-- Баптау -->
+      <section data-s="settings" class="hidden">
+        <div class="grid2">
+          <div class="card">
+            <h3>📍 Мектептің орны</h3>
+            <p class="mut sm" style="margin:6px 0 14px">Мектеп ғимаратының ортасында тұрып, төмендегі батырманы басыңыз. Мұғалімдер тек осы нүктеден белгіленген радиус ішінде ғана белгі қоя алады.</p>
+            <div id="locInfo" class="card" style="background:var(--sky);box-shadow:none;margin-bottom:14px"></div>
+            <div class="row">
+              <label class="sm">Радиус, метр <input id="radius" class="input" type="number" min="30" max="1000" style="width:110px;margin-left:6px"></label>
+              <button class="btn pri" id="setLoc">📍 Мектеп орнын осы жерден белгілеу</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>🖨 Кіреберістегі QR плакат</h3>
+            <p class="mut sm" style="margin:6px 0 14px">QR-код тұрақты: бір рет A4 парағына басып шығарып, кіреберіске іліп қойыңыз. Мұғалім суретке түсіріп үйден сканерлесе де, GPS мектепте емес екенін көрсетеді — белгі қойылмайды.</p>
+            <div class="row" style="align-items:flex-start;gap:18px">
+              <div class="qr-prev" id="qrPrev"></div>
+              <div class="grow" style="display:grid;gap:10px">
+                <button class="btn gold" onclick="printPoster()">🖨 Плакатты басып шығару (A4)</button>
+                <button class="btn ghost xs" onclick="rotateQr()">♻️ QR-ды ауыстыру</button>
+                <p class="mut sm">QR-ды ауыстырсаңыз, ескі плакат жарамсыз болады — жаңасын басып шығару керек.</p>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>⏰ Ауысымдар</h3>
+            <div id="shiftInfo" style="margin-top:12px"></div>
+            <p class="mut sm" style="margin-top:12px">Уақытты өзгерту үшін Google кестедегі «Баптаулар» парағын түзетіңіз.</p>
+          </div>
+          <div class="card">
+            <h3>🔐 Әкімшілер</h3>
+            <p class="mut sm" style="margin:6px 0 10px">Әкімші бетіне кіре алатындар: директор, орынбасарлар.</p>
+            <table><tbody id="admBody"></tbody></table>
+            <div class="row" style="margin-top:14px">
+              <button class="btn pri xs" onclick="addAdminDlg()">＋ Әкімші қосу</button>
+              <button class="btn ghost xs" onclick="passDlg()">🔑 Құпиясөзімді өзгерту</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>📱 Мұғалімдерге нұсқау</h3>
+            <div class="steps">
+              <div><span>1</span>Мектепке келгенде кіреберістегі плакаттағы QR-кодты телефон камерасымен сканерлейді.</div>
+              <div><span>2</span>Алғашқы рет — әкімшіден алған 6 таңбалы PIN-кодты енгізеді (телефон байланады).</div>
+              <div><span>3</span>«КЕЛДІМ» батырмасын басып, геолокацияға рұқсат береді.</div>
+              <div><span>4</span>Кетерде тағы да QR-ды сканерлеп, «КЕТЕМІН» батырмасын басады.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ======================= QR ПЛАКАТ ======================= -->
+<div id="poster">
+  <img class="p-logo" src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" alt="">
+  <h1>Сынып жетекшілер,<br><em>келгенде және кетерде</em><br>сканерлеңіз!</h1>
+  <div class="p-qr" id="posterQr"></div>
+  <div class="p-steps">
+    <div><b>1</b>Телефон камерасын QR-кодқа бағыттаңыз</div>
+    <div><b>2</b>Ашылған сайтта «КЕЛДІМ» не «КЕТЕМІН» батырмасын басыңыз</div>
+    <div><b>3</b>Геолокацияға рұқсат беріңіз — белгі тек мектеп ішінде қойылады</div>
+  </div>
+  <div class="p-foot"><span class="sname">Smart Білім мектебі</span> · <span class="saddr">Батыс-2, 50Н</span></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+<script>
+/* ===================== ОРТАҚ ===================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TZ = 'Asia/Aqtobe';
+const DAYS = ['Жексенбі','Дүйсенбі','Сейсенбі','Сәрсенбі','Бейсенбі','Жұма','Сенбі'];
+const MONTHS = ['қаңтар','ақпан','наурыз','сәуір','мамыр','маусым','шілде','тамыз','қыркүйек','қазан','қараша','желтоқсан'];
+const Q = new URLSearchParams(location.search);
+
+function tzParts(d = new Date()){
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short',hour12:false}).formatToParts(d).map(x=>[x.type,x.value]));
+  const wd = {Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[p.weekday];
+  return { y:+p.year, mo:+p.month, d:+p.day, h:+p.hour%24, mi:+p.minute, s:+p.second, wd };
+}
+const pad = n => String(n).padStart(2,'0');
+const todayStr = () => { const p = tzParts(); return `${p.y}-${pad(p.mo)}-${pad(p.d)}`; };
+const nowMin = () => { const p = tzParts(); return p.h*60+p.mi; };
+const toMin = t => { const [h,m] = String(t).split(':').map(Number); return h*60+m; };
+const fmtDate = s => { if(!s) return ''; const [y,m,d] = s.split('-'); return `${d}.${m}.${y}`; };
+const longDate = () => { const p = tzParts(); return `${DAYS[p.wd]}, ${p.d} ${MONTHS[p.mo-1]} ${p.y}`; };
+const fmtMin = m => !m ? '—' : m >= 60 ? `${Math.floor(m/60)} сағ ${m%60 ? (m%60)+' мин' : ''}`.trim() : `${m} мин`;
+const initials = n => String(n).trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+
+function tickClocks(){
+  const p = tzParts();
+  $$('[data-clock]').forEach(e => e.textContent = `${pad(p.h)}:${pad(p.mi)}`);
+  $$('[data-clock-s]').forEach(e => e.innerHTML = `${pad(p.h)}:${pad(p.mi)}<span style="opacity:.45;font-size:.45em">:${pad(p.s)}</span>`);
+  $$('[data-date]').forEach(e => e.textContent = longDate());
+}
+setInterval(tickClocks, 1000);
+
+async function api(action, data = {}){
+  if (!/^https:\/\/script\.google\.com\//.test(API_URL) && !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(API_URL))
+    throw new Error('Жүйе әлі бапталмаған: index.html ішіндегі API_URL жолына Google скрипт сілтемесін қойыңыз.');
+  let r;
+  try { r = await fetch(API_URL, { method:'POST', body: JSON.stringify({ action, ...data }) }); }
+  catch(e){ throw new Error('Интернет байланысы жоқ немесе сервер жауап бермеді.'); }
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Қате');
+  return j.data;
+}
+function toast(msg, ms = 3200){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(()=>t.remove(), ms); }
+function copy(txt){ navigator.clipboard?.writeText(txt).then(()=>toast('Көшірілді ✓')); }
+function applyCfg(c){ if(!c) return; $$('.sname').forEach(e=>e.textContent=c.school); $$('.saddr').forEach(e=>e.textContent=c.address); }
+function getDevice(){
+  let d = localStorage.getItem('sb_device');
+  if (!d){ d = (crypto.randomUUID ? crypto.randomUUID() : 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)); localStorage.setItem('sb_device', d); }
+  return d;
+}
+const shiftLabel = s => s === '1,2' ? '1 және 2-ауысым' : s + '-ауысым';
+const shiftChip = s => `<span class="chip ${s==='1,2'?'c-warn':'c-info'}" title="${shiftLabel(s)}">${s==='1,2'?'1+2':s}</span>`;
+const inShift = (t, v) => v === 'all' || String(t.shift).split(',').includes(v);
+const inLang = (t, v) => v === 'all' || t.lang === v;
+function shiftNow(cfg){
+  if(!cfg) return null; const m = nowMin();
+  if (m >= toMin(cfg.s1[0]) - 30 && m < toMin(cfg.s1[1])) return '1';
+  if (m >= toMin(cfg.s2[0]) && m <= toMin(cfg.s2[1]) + 30) return '2';
+  return null;
+}
+
+/* ===================== МҰҒАЛІМ ===================== */
+const T = { token: (Q.get('t')||'').replace(/[^0-9A-Za-z._-]/g,''), scannedAt: Date.now(), me: null };
+
+async function teacherInit(){
+  $('#teacher').classList.remove('hidden'); tickClocks();
+  try { T.me = await api('me', { deviceId: getDevice() }); applyCfg(T.me.cfg); renderTeacher(); }
+  catch(e){ tError(e.message); }
+}
+function tokenAlive(){ return T.token && Date.now() - T.scannedAt < 4.5*60*1000; }
+function statusChip(a){
+  if (!a) return '';
+  if (a.state==='inside') return `<span class="chip c-ok">Мектептесіз</span>`;
+  if (a.state==='left') return `<span class="chip c-info">Кетті ${esc(a.last)}</span>`;
+  if (a.state==='noLeave') return `<span class="chip c-warn">Кету белгіленбеді</span>`;
+  if (a.state==='absent') return `<span class="chip c-bad">Белгі жоқ</span>`;
+  return `<span class="chip c-mut">Ауысым басталмады</span>`;
+}
+function renderTeacher(){
+  const m = T.me, body = $('#tBody');
+  if (!m.teacher){
+    body.innerHTML = tokenAlive() ? `
+      <div class="card rise">
+        <h2 style="font-size:20px">Алғашқы рет кіру</h2>
+        <p class="mut" style="margin:6px 0 18px">Әкімшіден алған 6 таңбалы PIN-кодты енгізіңіз. Осы телефон сіздің атыңызға байланады, басқа телефоннан белгі қою мүмкін болмайды.</p>
+        <input id="pinIn" class="input pin" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code">
+        <button class="btn pri" id="pinBtn" style="width:100%;margin-top:14px;padding:15px">Растау</button>
+        <p id="pinErr" class="sm" style="color:var(--bad);margin-top:10px"></p>
+      </div>` : scanCard('Бастау үшін мектеп кіреберісіндегі плакаттағы QR-кодты телефон камерасымен сканерлеңіз.');
+    const pb = $('#pinBtn');
+    if (pb){
+      const go = async () => {
+        const pin = $('#pinIn').value.trim(); if (pin.length < 6) return $('#pinErr').textContent = 'PIN 6 таңбадан тұрады';
+        pb.disabled = true; pb.innerHTML = '<div class="spinner" style="border-top-color:#fff"></div>';
+        try { T.me = await api('bind', { pin, deviceId:getDevice(), token:T.token }); toast('Телефон тіркелді ✓'); renderTeacher(); }
+        catch(e){ $('#pinErr').textContent = e.message; pb.disabled = false; pb.textContent = 'Растау'; }
+      };
+      pb.onclick = go; $('#pinIn').onkeydown = e => e.key==='Enter' && go(); $('#pinIn').focus();
+    }
+    return;
+  }
+  const t = m.teacher, ev = m.events||[], a = m.today, cfg = m.cfg;
+  const S = [a.S, a.E];
+  const last = ev[ev.length-1];
+  const nextType = last && last.type==='in' ? 'out' : 'in';
+  const timeline = ev.length ? `<ul class="timeline">${ev.map(e=>`<li><div class="dot" style="background:${e.type==='in'?'var(--okbg)':'var(--badbg)'}">${e.type==='in'?'↘':'↗'}</div><div class="grow"><b>${e.type==='in'?'Келді':'Кетті'}</b></div><div class="num">${esc(e.time)}</div></li>`).join('')}</ul>` : `<p class="mut sm" style="margin-top:8px">Бүгін әлі белгі жоқ.</p>`;
+  body.innerHTML = `
+    <div class="card rise">
+      <div class="who"><div class="avatar">${esc(initials(t.name))}</div>
+        <div class="grow"><h2>${esc(t.name)}</h2><div class="mut sm">${esc(t.cls)} сынып жетекшісі · ${shiftLabel(t.shift)} ${esc(S[0])}–${esc(S[1])}</div></div></div>
+      <div style="margin-top:14px">${statusChip(a)} ${a && a.late ? `<span class="chip c-warn">Кешігу ${fmtMin(a.late)}</span>`:''}</div>
+      ${tokenAlive() ? `
+        <div class="big-wrap"><button class="big ${nextType}" id="bigBtn">${nextType==='in'?'КЕЛДІМ':'КЕТЕМІН'}<small>${nextType==='in'?'мектепке келдім':'мектептен кетемін'}</small></button></div>
+        <button class="alt" id="altBtn">${nextType==='in'?'Жоқ, мен кетіп барамын':'Жоқ, мен қайта келдім'}</button>`
+      : `<div style="margin-top:18px">${scanInline()}</div>`}
+    </div>
+    <div class="card rise" style="margin-top:16px;animation-delay:.08s">
+      <h3 style="font-size:15px">Бүгінгі белгілер</h3>${timeline}
+    </div>`;
+  if ($('#bigBtn')){ $('#bigBtn').onclick = () => doCheck(nextType); $('#altBtn').onclick = () => doCheck(nextType==='in'?'out':'in'); }
+}
+function scanCard(text){
+  return `<div class="card rise scan">
+    <div class="scan-ico"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#1797b4" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/><path d="M13 7h4v4M7 13v4h4"/></svg></div>
+    <h2 style="font-size:20px">QR-кодты сканерлеңіз</h2>
+    <p class="mut" style="margin-top:8px">${text}</p>
+    <div class="steps"><div><span>1</span>Кіреберістегі QR плакатқа барыңыз</div><div><span>2</span>Телефон камерасын QR-кодқа бағыттаңыз</div><div><span>3</span>Ашылған беттегі батырманы басыңыз</div></div>
+  </div>`;
+}
+function scanInline(){
+  return `<div class="row" style="background:var(--sky);border-radius:14px;padding:14px"><div style="font-size:28px">📷</div><div class="grow sm"><b>Белгі қою үшін QR-ды сканерлеңіз</b><div class="mut">Кіреберістегі плакаттан. Белгі тек мектеп ішінде қойылады.</div></div></div>`;
+}
+function getPos(){
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('Бұл браузер геолокацияны қолдамайды.'));
+    navigator.geolocation.getCurrentPosition(p => res(p.coords), e => rej(new Error(
+      e.code===1 ? 'Геолокацияға рұқсат берілмеді. Браузер баптауынан осы сайтқа «Орналасу» рұқсатын қосып, бетті жаңартыңыз.' :
+      e.code===3 ? 'Орналасуды анықтау тым ұзаққа созылды. Телефонда GPS қосулы екенін тексеріп, қайта көріңіз.' :
+      'Орналасу анықталмады. Телефонда GPS/геолокацияны қосыңыз.')), { enableHighAccuracy:true, timeout:20000, maximumAge:0 });
+  });
+}
+async function doCheck(type){
+  const body = $('#tBody');
+  body.innerHTML = `<div class="card rise result"><div class="spinner" style="width:48px;height:48px;border-width:5px;margin:10px auto 18px"></div><h2 style="font-size:19px">Орналасуыңыз тексерілуде…</h2><p class="mut" style="margin-top:6px">Бірнеше секунд күтіңіз</p></div>`;
+  try {
+    const c = await getPos();
+    const r = await api('check', { deviceId:getDevice(), token:T.token, type, lat:c.latitude, lng:c.longitude, acc:c.accuracy });
+    T.me = r; T.token = ''; history.replaceState(null, '', location.pathname);
+    const a = r.today, isIn = r.result.type==='in';
+    let note = '';
+    if (isIn && a.late) note = `<span class="chip c-warn">Кешігу: ${fmtMin(a.late)}</span>`;
+    else if (!isIn && a.early) note = `<span class="chip c-bad">Ауысым аяқталмай кеттіңіз (${fmtMin(a.early)} ерте)</span>`;
+    else note = `<span class="chip c-ok">Тәртіпте</span>`;
+    body.innerHTML = `<div class="card rise result">
+      <div class="check" style="background:${isIn?'linear-gradient(135deg,#3ddc8f,#11935a)':'linear-gradient(135deg,#4cc3dd,#036e99)'}">✓</div>
+      <h2 style="font-size:22px">${isIn?'Келгеніңіз белгіленді':'Кеткеніңіз белгіленді'}</h2>
+      <div class="h" style="font-size:44px;font-weight:900;margin:8px 0;color:var(--navy)">${esc(r.result.time)}</div>
+      <p class="mut">${esc(r.teacher.name)} · мектептен ${r.result.dist} м</p>
+      <div style="margin-top:14px">${note}</div>
+      ${r.result.duplicate?'<p class="mut sm" style="margin-top:10px">(Бұл белгі жаңа ғана қойылған — қайталанбады)</p>':''}
+      <button class="btn ghost" style="margin-top:22px" onclick="renderTeacher()">Бүгінгі белгілерді көру</button>
+    </div>`;
+    try { navigator.vibrate?.(80); } catch(_){}
+  } catch(e){ tError(e.message, true); }
+}
+function tError(msg, retry){
+  $('#tBody').innerHTML = `<div class="card rise result">
+    <div class="check" style="background:linear-gradient(135deg,#ff6fa8,#d3115f)">!</div>
+    <h2 style="font-size:20px">Белгі қойылмады</h2>
+    <p style="margin-top:10px">${esc(msg)}</p>
+    ${retry && tokenAlive() ? `<button class="btn pri" style="margin-top:20px" onclick="renderTeacher()">Қайта көру</button>` : `<p class="mut sm" style="margin-top:16px">Кіреберістегі QR-кодты қайта сканерлеңіз.</p>`}
+  </div>`;
+}
+
+/* ===================== ӘКІМШІ ===================== */
+const A = { auth: localStorage.getItem('sb_auth') || '', data: null, shift:'all', rshift:'all', lang:'all', rlang:'all', showPin:false };
+function adminInit(){
+  $('#admin').classList.remove('hidden'); tickClocks();
+  api('config').then(applyCfg).catch(()=>{});
+  if (A.auth) { enterAdmin(); }
+  else api('adminStatus').then(st => { if (!st.hasAdmin){ $('#aLoginForm').classList.add('hidden'); $('#aFirstForm').classList.remove('hidden'); } }).catch(e => toast(e.message, 6000));
+  $('#aLoginForm').onsubmit = async e => {
+    e.preventDefault(); const b = $('#aLoginBtn'); b.disabled = true;
+    try { const r = await api('adminLogin', { login: $('#aUser').value, password: $('#aPass').value }); setAuth(r); }
+    catch(err){ toast(err.message); } finally { b.disabled = false; }
+  };
+  $('#aFirstForm').onsubmit = async e => {
+    e.preventDefault();
+    if ($('#fPass').value !== $('#fPass2').value) return toast('Құпиясөздер сәйкес келмейді');
+    try { const r = await api('adminFirst', { name: $('#fName').value, login: $('#fUser').value, password: $('#fPass').value }); toast('Әкімші тіркелді ✓'); setAuth(r); }
+    catch(err){ toast(err.message, 5000); }
+  };
+}
+function setAuth(r){ A.auth = r.auth; localStorage.setItem('sb_auth', r.auth); enterAdmin(); }
+function logout(){ localStorage.removeItem('sb_auth'); location.reload(); }
+function enterAdmin(){
+  $('#aLogin').classList.add('hidden'); $('#aApp').classList.remove('hidden');
+  const t = todayStr(); $('#aDay').value = t; setQuick('month', true);
+  $$('#aTabs button').forEach(b => b.onclick = () => { $$('#aTabs button').forEach(x=>x.classList.toggle('on', x===b)); $$('section[data-s]').forEach(s => s.classList.toggle('hidden', s.dataset.s !== b.dataset.t)); });
+  segBind('#aShift', v => { A.shift = v; renderDay(); });
+  segBind('#aLang', v => { A.lang = v; renderDay(); });
+  segBind('#rLang', v => { A.rlang = v; renderReport(); });
+  segBind('#rShift', v => { A.rshift = v; renderReport(); });
+  $('#aDay').onchange = loadAdmin; $('#rFrom').onchange = loadAdmin; $('#rTo').onchange = loadAdmin;
+  $$('[data-q]').forEach(b => b.onclick = () => setQuick(b.dataset.q));
+  $('#csvBtn').onclick = csv;
+  $('#pinToggle').onclick = () => { A.showPin = !A.showPin; renderTeachersA(); };
+  $('#setLoc').onclick = setLocation;
+  loadAdmin();
+  setInterval(() => { if (!document.hidden && $('#aDay').value === todayStr()) loadAdmin(true); }, 60000);
+}
+function segBind(sel, fn){ $$(sel+' button').forEach(b => b.onclick = () => { $$(sel+' button').forEach(x=>x.classList.toggle('on', x===b)); fn(b.dataset.v); }); }
+function setQuick(q, silent){
+  const p = tzParts(), t = todayStr(); let f = t, to = t;
+  if (q==='week'){ const d = new Date(Date.UTC(p.y,p.mo-1,p.d)); d.setUTCDate(d.getUTCDate() - ((p.wd+6)%7)); f = d.toISOString().slice(0,10); }
+  if (q==='month'){ f = t.slice(0,8)+'01'; }
+  if (q==='last'){ const d = new Date(Date.UTC(p.y,p.mo-2,1)); f = d.toISOString().slice(0,10); const e = new Date(Date.UTC(p.y,p.mo-1,0)); to = e.toISOString().slice(0,10); }
+  $('#rFrom').value = f; $('#rTo').value = to; if (!silent) loadAdmin();
+}
+async function loadAdmin(quiet){
+  if (!quiet) $('#aUpd').innerHTML = '<span class="spinner" style="display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:middle"></span>';
+  try {
+    A.data = await api('admin', { auth:A.auth, day:$('#aDay').value, from:$('#rFrom').value, to:$('#rTo').value });
+    applyCfg(A.data.cfg);
+    $('#meName').textContent = A.data.me.name;
+    renderDay(); renderReport(); renderBad(); renderTeachersA(); renderSettings(); renderAdmins();
+    $('#aUpd').textContent = 'Жаңартылды ' + tzParts().h + ':' + pad(tzParts().mi);
+  } catch(e){
+    if (e.message === 'AUTH'){ localStorage.removeItem('sb_auth'); A.auth=''; $('#aApp').classList.add('hidden'); $('#aLogin').classList.remove('hidden'); toast('Қайта кіріңіз'); return; }
+    $('#aUpd').textContent = ''; toast(e.message, 6000);
+  }
+}
+const tById = id => A.data.teachers.find(t => t.id === id) || { name:id, cls:'', shift:'1', cab:'', lang:'' };
+function nameCell(t){ return `<div class="tname"><div class="avatar" ${t.lang==='орыс'?'style="background:linear-gradient(135deg,var(--aqua),var(--teal));color:#fff"':''}>${esc(initials(t.name))}</div><div><b>${esc(t.name)}</b><span class="mut sm">${esc(t.cls)}${t.cab?' · каб. '+esc(t.cab):''}${t.lang?' · '+esc(t.lang):''}</span></div></div>`; }
+function dayChips(a){
+  const c = [];
+  if (a.state==='wait') c.push('<span class="chip c-mut">Күтілуде</span>');
+  if (a.absent) c.push('<span class="chip c-bad">Келмеді</span>');
+  if (a.inside) c.push('<span class="chip c-ok">Мектепте</span>');
+  if (a.late) c.push(`<span class="chip c-warn">Кешікті ${fmtMin(a.late)}</span>`);
+  if (a.early) c.push(`<span class="chip c-bad">Ерте кетті ${fmtMin(a.early)}</span>`);
+  if (a.gaps) c.push(`<span class="chip c-warn">Шығып кетті ${fmtMin(a.gaps)}</span>`);
+  if (a.noLeave) c.push('<span class="chip c-warn">Кетуін белгілемеді</span>');
+  if (a.state==='left' && !a.early && !a.late && !a.gaps) c.push('<span class="chip c-ok">Тәртіпте</span>');
+  return c.join(' ');
+}
+function presenceBar(a, ev, isToday){
+  const S = toMin(a.S), E = toMin(a.E), W = E - S, pct = m => Math.max(0, Math.min(100, (m - S) / W * 100));
+  const now = isToday ? nowMin() : E;
+  let segs = '', open = null;
+  ev.forEach(e => { const m = toMin(e.time);
+    if (e.type==='in'){ if (open===null) open = m; }
+    else if (open!==null){ segs += seg(open, m); open = null; } });
+  if (open!==null) segs += seg(open, isToday ? Math.min(now, E) : E);
+  function seg(a1, b1){ const l = pct(a1), r = pct(b1); return r > l ? `<i style="left:${l}%;width:${r-l}%"></i>` : ''; }
+  const mark = isToday && now > S && now < E ? `<em style="left:${pct(now)}%"></em>` : '';
+  return `<div class="tl">${segs}${mark}</div><div class="tl-l"><span>${a.S}</span><span>${a.E}</span></div>`;
+}
+function renderDay(){
+  const d = A.data, isToday = d.day === d.today;
+  const rows = d.dayRows.map(r => ({ r, t: tById(r.id) })).filter(x => inShift(x.t, A.shift) && inLang(x.t, A.lang));
+  const cnt = { inside:0, late:0, early:0, absent:0, ok:0 };
+  rows.forEach(({r}) => { if (r.inside) cnt.inside++; if (r.late) cnt.late++; if (r.early) cnt.early++; if (r.absent) cnt.absent++; if (!r.absent && !r.late && !r.early && !r.noLeave && !r.gaps && r.state!=='wait') cnt.ok++; });
+  $('#aStats').innerHTML = [
+    ['🏫', cnt.inside, isToday ? 'Қазір мектепте' : 'Мектепте қалды', 'var(--okbg)'],
+    ['✅', cnt.ok, 'Тәртіпте', 'var(--infobg)'],
+    ['⏰', cnt.late, 'Кешіккен', 'var(--warnbg)'],
+    ['🚪', cnt.early, 'Ерте кеткен', 'var(--badbg)'],
+    ['❌', cnt.absent, 'Келмеген', 'var(--badbg)'],
+  ].map(([i,n,s,bg]) => `<div class="stat rise"><div class="ic" style="background:${bg}">${i}</div><div><b>${n}</b><span>${s}</span></div></div>`).join('');
+  const order = r => r.absent ? 0 : r.early ? 1 : r.late ? 2 : r.noLeave || r.gaps ? 3 : r.inside ? 4 : 5;
+  rows.sort((a,b) => order(a.r) - order(b.r) || a.t.name.localeCompare(b.t.name,'kk'));
+  $('#aDayBody').innerHTML = rows.map(({r,t}) => {
+    const ins = r.events.filter(e=>e.type==='in'), outs = r.events.filter(e=>e.type==='out');
+    return `<tr><td>${nameCell(t)}</td><td>${shiftChip(t.shift)}</td>
+      <td class="num">${ins[0] ? esc(ins[0].time) : '<span class="mut">—</span>'}</td>
+      <td class="num">${r.last ? esc(r.last) : (outs.length ? esc(outs[outs.length-1].time) : '<span class="mut">—</span>')}</td>
+      <td>${r.state==='wait' ? '<span class="mut sm">Ауысым басталмады</span>' : presenceBar(r, r.events, isToday)}</td>
+      <td>${dayChips(r)}</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="empty">Мұғалімдер тізімі бос. Google кестедегі «Мұғалімдер» парағына енгізіңіз.</td></tr>`;
+}
+function renderReport(){
+  const R = A.data.report;
+  const rows = R.rows.map(s => ({ s, t: tById(s.id) })).filter(x => inShift(x.t, A.rshift) && inLang(x.t, A.rlang)).sort((a,b) => b.s.lost - a.s.lost);
+  const max = Math.max(1, ...rows.map(x=>x.s.lost));
+  const sum = k => rows.reduce((a,x)=>a+x.s[k],0);
+  $('#rStats').innerHTML = [
+    ['📅', R.days, 'Мектеп күні'], ['❌', sum('absent'), 'Келмеген жағдай'], ['⏰', sum('late'), 'Кешігу'], ['🚪', sum('early'), 'Ерте кету'], ['⌛', fmtMin(sum('lost')), 'Жалпы жоғалған уақыт'],
+  ].map(([i,n,s]) => `<div class="stat"><div class="ic" style="background:var(--sky)">${i}</div><div><b style="font-size:${String(n).length>6?'20px':'28px'}">${n}</b><span>${s}</span></div></div>`).join('');
+  const n = (v, c) => v ? `<span class="chip ${c}">${v}</span>` : '<span class="mut">0</span>';
+  $('#rBody').innerHTML = rows.map(({s,t}) => `<tr><td>${nameCell(t)}</td><td>${shiftChip(t.shift)}</td><td class="num">${s.days}</td>
+    <td>${n(s.absent,'c-bad')}</td><td>${n(s.late,'c-warn')}${s.lateMin?`<div class="mut sm">${fmtMin(s.lateMin)}</div>`:''}</td><td>${n(s.early,'c-bad')}${s.earlyMin?`<div class="mut sm">${fmtMin(s.earlyMin)}</div>`:''}</td><td>${n(s.noLeave,'c-warn')}</td>
+    <td><div class="row" style="gap:10px;flex-wrap:nowrap"><div class="bar grow"><i style="width:${s.lost/max*100}%"></i></div><b class="num sm">${fmtMin(s.lost)}</b></div></td></tr>`).join('')
+    || '<tr><td colspan="8" class="empty">Дерек жоқ</td></tr>';
+  const inc = R.incidents.filter(([d,id]) => inShift(tById(id), A.rshift) && inLang(tById(id), A.rlang));
+  const cls = { absent:'c-bad', late:'c-warn', early:'c-bad', noLeave:'c-warn', gap:'c-warn' };
+  $('#rInc').innerHTML = inc.map(([d,id,k,txt]) => { const t = tById(id); return `<tr><td class="num">${fmtDate(d)}</td><td>${esc(t.name)} <span class="mut sm">${esc(t.cls)}</span></td><td><span class="chip ${cls[k]}">${esc(txt)}</span></td></tr>`; }).join('')
+    || '<tr><td colspan="3" class="empty">🎉 Бұл кезеңде бұзушылық жоқ</td></tr>';
+}
+function renderBad(){
+  const b = A.data.bad, today = A.data.today, nToday = b.filter(x=>x.day===today).length;
+  $('#badCount').innerHTML = nToday ? `<span class="chip c-bad" style="padding:1px 8px;margin-left:4px">${nToday}</span>` : '';
+  $('#badBody').innerHTML = b.map(x => `<tr><td class="num">${fmtDate(x.day)} ${esc(x.time)}</td><td>${esc(x.name)}</td><td><span class="chip c-bad">${esc(x.reason)}</span></td><td>${x.dist ? esc(x.dist)+' м' : '—'}</td><td>${x.acc ? '±'+esc(x.acc)+' м' : '—'}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="empty">Күдікті әрекет тіркелмеген 👍</td></tr>';
+}
+function renderTeachersA(){
+  const list = [...A.data.teachers].sort((a,b) => a.shift.localeCompare(b.shift) || a.name.localeCompare(b.name,'kk'));
+  $('#pinToggle').textContent = A.showPin ? '🙈 PIN жасыру' : '👁 PIN көрсету';
+  $('#tCount').textContent = `Барлығы: ${list.length} · тіркелген телефон: ${list.filter(t=>t.bound).length}`;
+  $('#tBodyA').innerHTML = list.map(t => `<tr><td>${nameCell(t)}</td><td>${shiftChip(t.shift)}</td><td>${esc(t.phone)||'<span class="mut">—</span>'}</td>
+    <td class="num">${A.showPin ? esc(t.pin) : '••••••'}</td>
+    <td>${t.bound ? '<span class="chip c-ok">Тіркелген</span>' : '<span class="chip c-mut">Тіркелмеген</span>'}</td>
+    <td style="white-space:nowrap"><button class="btn xs ghost" title="Өңдеу" onclick="editTeacher('${esc(t.id)}')">✏️</button>
+      ${t.bound ? `<button class="btn xs ghost" title="Мұғалім телефон ауыстырса" onclick="resetDev('${esc(t.id)}')">📱 Босату</button>` : ''}
+      <button class="btn xs danger" title="Өшіру" onclick="delTeacher('${esc(t.id)}')">🗑</button></td></tr>`).join('')
+    || '<tr><td colspan="6" class="empty">Мұғалімдер жоқ</td></tr>';
+}
+async function resetDev(id){
+  const t = tById(id);
+  if (!confirm(`${t.name} телефонын босату керек пе? Ол келесі жолы PIN арқылы жаңа телефонды тіркейді.`)) return;
+  try { await api('adminResetDevice', { auth:A.auth, id }); toast('Телефон босатылды'); loadAdmin(); } catch(e){ toast(e.message); }
+}
+function modal(html){
+  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="card rise">${html}</div>`;
+  m.onclick = e => { if (e.target === m) m.remove(); }; document.body.append(m); return m;
+}
+function editTeacher(id){
+  const t = id ? tById(id) : { name:'', cls:'', shift:'1', phone:'', cab:'', lang:'қаз' };
+  const m = modal(`<h3>${id ? '✏️ Мұғалімді өңдеу' : '＋ Жаңа мұғалім'}</h3>
+    <label class="field"><span>Аты-жөні</span><input class="input" id="eName" value="${esc(t.name)}"></label>
+    <div class="formgrid">
+      <label class="field"><span>Сынып</span><input class="input" id="eCls" value="${esc(t.cls)}" placeholder="мыс. 7 «А»"></label>
+      <label class="field"><span>Ауысым</span><select class="input" id="eShift"><option value="1" ${t.shift==='1'?'selected':''}>1-ауысым</option><option value="2" ${t.shift==='2'?'selected':''}>2-ауысым</option><option value="1,2" ${t.shift==='1,2'?'selected':''}>1 және 2-ауысым</option></select></label>
+      <label class="field"><span>Кабинет</span><input class="input" id="eCab" value="${esc(t.cab||'')}" placeholder="мыс. Б12"></label>
+      <label class="field"><span>Бөлім</span><select class="input" id="eLang"><option value="қаз" ${t.lang!=='орыс'?'selected':''}>Қазақ</option><option value="орыс" ${t.lang==='орыс'?'selected':''}>Орыс</option></select></label>
+    </div>
+    <label class="field"><span>Телефон нөмірі</span><input class="input" id="ePhone" value="${esc(t.phone)}" inputmode="tel" placeholder="8 7xx xxx xx xx"></label>
+    <div class="row" style="margin-top:20px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Сақтау</button></div>`);
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('#eName').focus();
+  m.querySelector('[data-ok]').onclick = async () => {
+    const teacher = { id: id || '', name: $('#eName').value, cls: $('#eCls').value, shift: $('#eShift').value, phone: $('#ePhone').value, cab: $('#eCab').value, lang: $('#eLang').value };
+    try { await api('adminSaveTeacher', { auth:A.auth, teacher }); m.remove(); toast(id ? 'Сақталды ✓' : 'Мұғалім қосылды ✓ PIN автоматты түрде жасалды'); loadAdmin(true); }
+    catch(e){ toast(e.message); }
+  };
+}
+function parseTeacherLines(txt){
+  return txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const p = l.split(/\t|;/).map(x => x.trim());
+    if (p.length >= 2) return { name:p[0], cls:p[1]||'', shift:p[2]||'1', phone:p[3]||'', cab:p[4]||'', lang:p[5]||'' };
+    // «Аты-жөні 87011234567» сияқты жол
+    const ph = (l.match(/(\+?[78][\d\s()-]{9,})/)||[])[1] || '';
+    return { name: l.replace(ph,'').replace(/^\d+[.)]\s*/,'').trim(), cls:'', shift:'1', phone: ph.trim() };
+  });
+}
+function bulkTeachers(){
+  const m = modal(`<h3>📋 Тізіммен қосу</h3>
+    <p class="mut sm" style="margin-top:6px">Әр жолға бір мұғалім: <b>Аты-жөні; Сынып; Ауысым (1, 2 не 1,2); Телефон; Кабинет; Бөлім</b>. Excel-ден бағандарды көшіріп қоюға да болады.</p>
+    <textarea class="input" id="bTxt" rows="9" style="margin-top:12px;font-family:inherit" placeholder="Ахметова Айгүл; 5 «А»; 1; 87011234567&#10;Серікбаев Нұрлан; 8 «Б»; 2; 87021234567"></textarea>
+    <p class="sm mut" id="bInfo" style="margin-top:8px"></p>
+    <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Қосу</button></div>`);
+  const ta = m.querySelector('#bTxt');
+  ta.oninput = () => { const n = parseTeacherLines(ta.value).filter(x=>x.name).length; m.querySelector('#bInfo').textContent = n ? `${n} мұғалім танылды` : ''; };
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('[data-ok]').onclick = async () => {
+    const teachers = parseTeacherLines(ta.value).filter(x => x.name);
+    if (!teachers.length) return toast('Тізім бос');
+    try { const n = await api('adminAddTeachers', { auth:A.auth, teachers }); m.remove(); toast(`${n} мұғалім қосылды ✓`); loadAdmin(true); }
+    catch(e){ toast(e.message); }
+  };
+}
+async function delTeacher(id){
+  const t = tById(id);
+  if (!confirm(`${t.name} тізімнен өшірілсін бе?\n(Бұрынғы журнал жазбалары кестеде сақталады.)`)) return;
+  try { await api('adminDeleteTeacher', { auth:A.auth, id }); toast('Өшірілді'); loadAdmin(true); } catch(e){ toast(e.message); }
+}
+function renderAdmins(){
+  $('#admBody').innerHTML = A.data.admins.map(a => `<tr><td><div class="tname"><div class="avatar" style="background:linear-gradient(135deg,var(--aqua),var(--teal));color:#fff">${esc(initials(a.name))}</div><div><b>${esc(a.name)}</b><span class="mut sm">${esc(a.login)}</span></div></div></td>
+    <td style="text-align:right">${a.login===A.data.me.login ? '<span class="chip c-ok">Сіз</span>' : `<button class="btn xs danger" onclick="delAdmin('${esc(a.login)}')">Өшіру</button>`}</td></tr>`).join('');
+}
+function addAdminDlg(){
+  const m = modal(`<h3>＋ Жаңа әкімші</h3>
+    <label class="field"><span>Аты-жөні</span><input class="input" id="nName"></label>
+    <label class="field"><span>Логин (латынша)</span><input class="input" id="nUser" autocapitalize="none" spellcheck="false"></label>
+    <label class="field"><span>Құпиясөз (кемінде 6 таңба)</span><input class="input" id="nPass" type="password" autocomplete="new-password"></label>
+    <div class="row" style="margin-top:20px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Қосу</button></div>`);
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('[data-ok]').onclick = async () => {
+    try { await api('adminAddAdmin', { auth:A.auth, name:$('#nName').value, login:$('#nUser').value, password:$('#nPass').value }); m.remove(); toast('Әкімші қосылды ✓'); loadAdmin(true); }
+    catch(e){ toast(e.message); }
+  };
+}
+async function delAdmin(login){
+  if (!confirm(`«${login}» әкімшісін өшіру керек пе?`)) return;
+  try { await api('adminDeleteAdmin', { auth:A.auth, login }); toast('Өшірілді'); loadAdmin(true); } catch(e){ toast(e.message); }
+}
+function passDlg(){
+  const m = modal(`<h3>🔑 Құпиясөзді өзгерту</h3>
+    <label class="field"><span>Қазіргі құпиясөз</span><input class="input" id="pOld" type="password" autocomplete="current-password"></label>
+    <label class="field"><span>Жаңа құпиясөз</span><input class="input" id="pNew" type="password" autocomplete="new-password"></label>
+    <label class="field"><span>Жаңа құпиясөзді қайталаңыз</span><input class="input" id="pNew2" type="password" autocomplete="new-password"></label>
+    <div class="row" style="margin-top:20px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Сақтау</button></div>`);
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('[data-ok]').onclick = async () => {
+    if ($('#pNew').value !== $('#pNew2').value) return toast('Жаңа құпиясөздер сәйкес келмейді');
+    try { await api('adminChangePassword', { auth:A.auth, oldPassword:$('#pOld').value, newPassword:$('#pNew').value }); m.remove(); toast('Құпиясөз өзгертілді ✓ Қайта кіріңіз'); setTimeout(logout, 1500); }
+    catch(e){ toast(e.message); }
+  };
+}
+function printCards(){
+  const site = location.origin + location.pathname;
+  $('#cards').innerHTML = A.data.teachers.map(t => `<div class="pincard"><img src="emblem.png" onerror="this.onerror=null;this.src='emblem.svg'" style="width:42px"><div><b>${esc(t.name)}</b><div class="mut sm">${esc(t.cls)} · ${shiftLabel(t.shift)}</div><div class="pin-v">${esc(t.pin)}</div><div class="mut" style="font-size:11px">Кіреберістегі QR-ды сканерлеп, осы PIN-ды енгізіңіз. Ешкімге бермеңіз.</div></div></div>`).join('');
+  $('#cards').classList.remove('hidden');
+  $('#tBodyA').closest('.card').classList.add('noprint');
+  printView('Мұғалімдердің PIN-кодтары');
+  setTimeout(() => { $('#cards').classList.add('hidden'); $('#tBodyA').closest('.card').classList.remove('noprint'); }, 1000);
+}
+function renderSettings(){
+  const c = A.data.cfg;
+  $('#locInfo').innerHTML = c.located
+    ? `<b>✅ Белгіленген</b><div class="sm mut" style="margin-top:4px">${c.lat.toFixed(6)}, ${c.lng.toFixed(6)} · радиус ${c.radius} м</div><a class="sm" target="_blank" href="https://www.google.com/maps?q=${c.lat},${c.lng}">Картадан көру ↗</a>`
+    : `<b style="color:var(--bad)">⚠️ Әлі белгіленбеген</b><div class="sm mut" style="margin-top:4px">Мұғалімдер белгі қоя алмайды. Мектепте тұрып, батырманы басыңыз.</div>`;
+  $('#radius').value = c.radius;
+  drawQr($('#qrPrev'), qrUrl(), 256);
+  $('#shiftInfo').innerHTML = `<div class="row" style="gap:16px">
+    <div class="stat" style="box-shadow:none;background:var(--sky);flex:1"><div class="ic" style="background:#fff">🌅</div><div><b style="font-size:20px">${c.s1[0]}–${c.s1[1]}</b><span>1-ауысым</span></div></div>
+    <div class="stat" style="box-shadow:none;background:var(--warnbg);flex:1"><div class="ic" style="background:#fff">🌇</div><div><b style="font-size:20px">${c.s2[0]}–${c.s2[1]}</b><span>2-ауысым</span></div></div></div>
+    <p class="sm mut" style="margin-top:10px">Кешігуге рұқсат: ${c.grace} минут</p>`;
+}
+async function setLocation(){
+  const b = $('#setLoc'); b.disabled = true; b.innerHTML = '<span class="spinner" style="border-top-color:#fff;width:16px;height:16px;border-width:2px"></span> Анықталуда…';
+  try {
+    const c = await getPos();
+    if (c.accuracy > 100 && !confirm(`GPS дәлдігі төмен (±${Math.round(c.accuracy)} м). Ғимараттың терезесіне жақындап қайталаған дұрыс. Сонда да сақтау керек пе?`)) return;
+    if (!confirm(`Мектеп орны ретінде сақтау керек пе?\n${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)} (±${Math.round(c.accuracy)} м)`)) return;
+    await api('adminSetLocation', { auth:A.auth, lat:c.latitude, lng:c.longitude, radius:$('#radius').value });
+    toast('Мектеп орны сақталды ✓'); loadAdmin();
+  } catch(e){ toast(e.message, 6000); }
+  finally { b.disabled = false; b.textContent = '📍 Мектеп орнын осы жерден белгілеу'; }
+}
+const qrUrl = () => location.origin + location.pathname + '?t=' + encodeURIComponent(A.data.qrToken);
+function drawQr(el, text, size){
+  el.innerHTML = '';
+  if (window.QRCode) new QRCode(el, { text, width:size, height:size, colorDark:'#034866', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.M });
+  else el.textContent = 'QR кітапханасы жүктелмеді';
+}
+function printPoster(){
+  drawQr($('#posterQr'), qrUrl(), 600);
+  document.body.classList.add('poster-mode');
+  setTimeout(() => { window.print(); document.body.classList.remove('poster-mode'); }, 300);
+}
+async function rotateQr(){
+  if (!confirm('QR-кодты ауыстыру керек пе?\nЕскі плакат бірден жарамсыз болады, жаңасын басып шығарып, ілу керек.')) return;
+  try { await api('adminRotateQr', { auth:A.auth }); toast('Жаңа QR жасалды. Плакатты басып шығарыңыз.'); loadAdmin(true); } catch(e){ toast(e.message); }
+}
+function printView(title){ $('#printTitle').textContent = title; window.print(); }
+function csv(){
+  const R = A.data.report, q = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
+  const L = [['Есеп', fmtDate(R.from)+' — '+fmtDate(R.to)], [], ['Мұғалім','Сынып','Ауысым','Бөлім','Кабинет','Күн','Келмеді','Кешікті (рет)','Кешікті (мин)','Ерте кетті (рет)','Ерте кетті (мин)','Кетуін белгілемеді','Мектептен тыс уақыт (мин)']];
+  R.rows.forEach(s => { const t = tById(s.id); if (!inShift(t, A.rshift) || !inLang(t, A.rlang)) return; L.push([t.name,t.cls,t.shift,t.lang,t.cab,s.days,s.absent,s.late,s.lateMin,s.early,s.earlyMin,s.noLeave,s.lost]); });
+  L.push([], ['Күні','Мұғалім','Сынып','Не болды']);
+  R.incidents.forEach(([d,id,k,txt]) => { const t = tById(id); if (!inShift(t, A.rshift) || !inLang(t, A.rlang)) return; L.push([fmtDate(d), t.name, t.cls, txt]); });
+  const blob = new Blob(['﻿' + L.map(r => r.map(q).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `есеп_${R.from}_${R.to}.csv`; a.click();
+}
+
+/* ===================== ІСКЕ ҚОСУ ===================== */
+const mode = Q.get('p');
+if (mode === 'admin') adminInit();
+else teacherInit();
+</script>
+</body>
+</html>
