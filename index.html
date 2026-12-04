@@ -97,6 +97,7 @@ h1,h2,h3,.h{font-family:var(--head);letter-spacing:-.01em}
 .scan-ico{width:120px;height:120px;margin:0 auto 18px;border-radius:28px;background:var(--sky);display:grid;place-items:center;position:relative;overflow:hidden}
 .scan-ico::after{content:"";position:absolute;left:12px;right:12px;height:3px;background:var(--gold);box-shadow:0 0 12px var(--gold);animation:scanline 2s ease-in-out infinite}
 @keyframes scanline{0%,100%{top:18px}50%{top:98px}}
+.reasons{display:flex;flex-wrap:wrap;gap:8px}.reasons .chip{border:0;cursor:pointer;font:inherit;font-size:13px;padding:8px 12px}
 .pin{letter-spacing:.35em;text-align:center;font-family:var(--head);font-weight:800;font-size:26px;padding:14px 8px;-webkit-text-security:none}
 .result{text-align:center;padding:30px 20px}
 .check{width:110px;height:110px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font-size:54px;color:#fff;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
@@ -473,7 +474,7 @@ function renderTeacher(){
       };
       const pi = $('#pinIn');
       pi.oninput = () => { const v = digits(pi.value).slice(0, 6); if (pi.value !== v) pi.value = v; $('#pinErr').textContent = ''; };
-      pb.onclick = go; pi.onkeydown = e => e.key==='Enter' && go(); pi.focus();
+      pb.onclick = go; pi.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); pi.focus();
     }
     return;
   }
@@ -481,7 +482,7 @@ function renderTeacher(){
   const S = [a.S, a.E];
   const last = ev[ev.length-1];
   const nextType = last && last.type==='in' ? 'out' : 'in';
-  const timeline = ev.length ? `<ul class="timeline">${ev.map(e=>`<li><div class="dot" style="background:${e.type==='in'?'var(--okbg)':'var(--badbg)'}">${e.type==='in'?'↘':'↗'}</div><div class="grow"><b>${e.type==='in'?'Келді':'Кетті'}</b></div><div class="num">${esc(e.time)}</div></li>`).join('')}</ul>` : `<p class="mut sm" style="margin-top:8px">Бүгін әлі белгі жоқ.</p>`;
+  const timeline = ev.length ? `<ul class="timeline">${ev.map(e=>`<li><div class="dot" style="background:${e.type==='in'?'var(--okbg)':'var(--badbg)'}">${e.type==='in'?'↘':'↗'}</div><div class="grow"><b>${e.type==='in'?'Келді':'Кетті'}</b>${e.reason?`<div class="mut sm">Себебі: ${esc(e.reason)}</div>`:''}</div><div class="num">${esc(e.time)}</div></li>`).join('')}</ul>` : `<p class="mut sm" style="margin-top:8px">Бүгін әлі белгі жоқ.</p>`;
   body.innerHTML = `
     <div class="card rise">
       <div class="who"><div class="avatar">${esc(initials(t.name))}</div>
@@ -517,17 +518,41 @@ function getPos(){
       'Орналасу анықталмады. Телефонда GPS/геолокацияны қосыңыз.')), { enableHighAccuracy:true, timeout:20000, maximumAge:0 });
   });
 }
-async function doCheck(type){
+// Ауысым біткенше кетсе — себебін сұраймыз. Уақытында кетсе — ештеңе сұралмайды.
+const REASONS = ['Ауырып қалдым', 'Әкімшіліктің тапсырмасы', 'Семинар / курс', 'Отбасылық жағдай', 'Дәрігерге барамын'];
+function askReason(){
+  const a = (T.me && T.me.today) || {};
+  $('#tBody').innerHTML = `<div class="card rise">
+    <h2 style="font-size:20px">Ауысым әлі аяқталмаған</h2>
+    <p class="mut" style="margin:6px 0 14px">Ауысымыңыз ${esc(a.E || '')}-де аяқталады. Ерте кету себебін жазыңыз. Ол әкімшілікке көрінеді.</p>
+    <div class="reasons">${REASONS.map(x => `<button type="button" class="chip c-info rq">${esc(x)}</button>`).join('')}</div>
+    <textarea id="rTxt" class="input" rows="3" maxlength="300" style="margin-top:12px;font-family:inherit;font-size:16px" placeholder="Себебін жазыңыз…"></textarea>
+    <button class="btn pri" id="rGo" style="width:100%;margin-top:14px;padding:15px">Себебін жіберіп, кетуді белгілеу</button>
+    <button class="alt" id="rNo">Болдырмау</button>
+    <p id="rErr" class="sm" style="color:var(--bad);margin-top:10px"></p>
+  </div>`;
+  const tx = $('#rTxt');
+  $$('.rq').forEach(b => b.onclick = () => { tx.value = b.textContent; tx.focus(); });
+  $('#rNo').onclick = () => renderTeacher();
+  $('#rGo').onclick = () => {
+    const v = tx.value.replace(/\s+/g, ' ').trim();
+    if (v.length < 3) { $('#rErr').textContent = 'Себебін жазыңыз (кемінде 3 әріп).'; tx.focus(); return; }
+    doCheck('out', v);
+  };
+}
+async function doCheck(type, reason){
   const body = $('#tBody');
+  const a0 = T.me && T.me.today;
+  if (type === 'out' && reason === undefined && a0 && a0.E && nowMin() < toMin(a0.E)) return askReason();
   body.innerHTML = `<div class="card rise result"><div class="spinner" style="width:48px;height:48px;border-width:5px;margin:10px auto 18px"></div><h2 style="font-size:19px">Орналасуыңыз тексерілуде…</h2><p class="mut" style="margin-top:6px">Бірнеше секунд күтіңіз</p></div>`;
   try {
     const c = await getPos();
-    const r = await api('check', { deviceId:getDevice(), token:T.token, type, lat:c.latitude, lng:c.longitude, acc:c.accuracy });
+    const r = await api('check', { deviceId:getDevice(), token:T.token, type, reason: reason || '', lat:c.latitude, lng:c.longitude, acc:c.accuracy });
     T.me = r; T.token = ''; history.replaceState(null, '', location.pathname);
     const a = r.today, isIn = r.result.type==='in';
     let note = '';
     if (isIn && a.late) note = `<span class="chip c-warn">Кешігу: ${fmtMin(a.late)}</span>`;
-    else if (!isIn && a.early) note = `<span class="chip c-bad">Ауысым аяқталмай кеттіңіз (${fmtMin(a.early)} ерте)</span>`;
+    else if (!isIn && a.early) note = `<span class="chip c-warn">Ерте кету (${fmtMin(a.early)}) себебімен тіркелді</span>${reason ? `<p class="mut sm" style="margin-top:8px">Себебі: ${esc(reason)}</p>` : ''}`;
     else note = `<span class="chip c-ok">Тәртіпте</span>`;
     body.innerHTML = `<div class="card rise result">
       <div class="check" style="background:${isIn?'linear-gradient(135deg,#3ddc8f,#11935a)':'linear-gradient(135deg,#4cc3dd,#036e99)'}">✓</div>
@@ -539,7 +564,7 @@ async function doCheck(type){
       <button class="btn ghost" style="margin-top:22px" onclick="renderTeacher()">Бүгінгі белгілерді көру</button>
     </div>`;
     try { navigator.vibrate?.(80); } catch(_){}
-  } catch(e){ tError(e.message, true); }
+  } catch(e){ if (e.message === 'REASON_REQUIRED') return askReason(); tError(e.message, true); }
 }
 function tError(msg, retry){
   $('#tBody').innerHTML = `<div class="card rise result">
@@ -616,7 +641,7 @@ function dayChips(a){
   if (a.absent) c.push('<span class="chip c-bad">Келмеді</span>');
   if (a.inside) c.push('<span class="chip c-ok">Мектепте</span>');
   if (a.late) c.push(`<span class="chip c-warn">Кешікті ${fmtMin(a.late)}</span>`);
-  if (a.early) c.push(`<span class="chip c-bad">Ерте кетті ${fmtMin(a.early)}</span>`);
+  if (a.early) c.push(`<span class="chip c-bad">Ерте кетті ${fmtMin(a.early)}</span>` + (a.reason ? `<div class="mut sm" style="margin-top:4px;max-width:260px">Себебі: ${esc(a.reason)}</div>` : `<div class="mut sm" style="margin-top:4px">Себебі жазылмаған</div>`));
   if (a.gaps) c.push(`<span class="chip c-warn">Шығып кетті ${fmtMin(a.gaps)}</span>`);
   if (a.noLeave) c.push('<span class="chip c-warn">Кетуін белгілемеді</span>');
   if (a.state==='left' && !a.early && !a.late && !a.gaps) c.push('<span class="chip c-ok">Тәртіпте</span>');
