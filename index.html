@@ -141,6 +141,15 @@ h1,h2,h3,.h{font-family:var(--head);letter-spacing:-.01em}
 .stat .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;flex:none}
 .stat b{font-family:var(--head);font-size:28px;font-weight:800;display:block;line-height:1}
 .stat span{color:var(--mut);font-size:13px}
+.stat.f{font:inherit;text-align:left;width:100%;border:2px solid transparent;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.stat.f:hover{transform:translateY(-2px)}
+.stat.f.on{border-color:var(--teal);box-shadow:0 0 0 4px rgba(23,151,180,.15),var(--sh)}
+.stat small{display:block;color:var(--mut);font-size:11px;margin-top:5px}
+.fbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eaf6f9;border-radius:12px;padding:10px 14px;margin:-6px 0 16px;font-size:14px}
+.fbar b{color:var(--navy)}
+.fbar button{border:0;background:#fff;border-radius:9px;padding:6px 12px;font-weight:600;color:var(--teal);cursor:pointer}
+tr.grp td{background:#f1f6fa;color:var(--navy);font-weight:800;font-size:13px;letter-spacing:.05em;text-transform:uppercase;padding:12px 14px}
+tr.grp td span{color:var(--mut);font-weight:600;letter-spacing:0;text-transform:none;margin-left:6px}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .seg{display:inline-flex;background:#e9eef7;border-radius:12px;padding:4px}
 .seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;font-weight:600;color:var(--mut);cursor:pointer}
@@ -256,6 +265,7 @@ tbody tr:hover{background:#f8faff}
           <button class="btn ghost xs" onclick="printView('Күндік бақылау: '+fmtDate(A.data.day))">🖨 Басып шығару</button>
         </div>
         <div class="stats" id="aStats"></div>
+        <div id="aFbar"></div>
         <div class="card scroll" style="padding:8px 12px">
           <table><thead><tr><th>Сынып жетекші</th><th>Ауысым</th><th>Келді</th><th>Кетті</th><th style="min-width:200px">Мектепте болған уақыт</th><th>Күйі</th></tr></thead><tbody id="aDayBody"></tbody></table>
         </div>
@@ -275,6 +285,7 @@ tbody tr:hover{background:#f8faff}
           <button class="btn ghost xs" onclick="printView('Есеп: '+fmtDate(A.data.report.from)+' — '+fmtDate(A.data.report.to))">🖨 Басып шығару</button>
         </div>
         <div class="stats" id="rStats"></div>
+        <div id="rFbar"></div>
         <div class="card scroll" style="padding:8px 12px;margin-bottom:20px">
           <table><thead><tr><th>Сынып жетекші</th><th>Ауысым</th><th>Күн</th><th>Келмеді</th><th>Кешікті</th><th>Ерте кетті</th><th>Кетуін белгілемеді</th><th style="min-width:160px">Мектептен тыс уақыт</th></tr></thead><tbody id="rBody"></tbody></table>
         </div>
@@ -576,7 +587,7 @@ function tError(msg, retry){
 }
 
 /* ===================== ӘКІМШІ ===================== */
-const A = { auth: localStorage.getItem('sb_auth') || '', data: null, shift:'all', rshift:'all', lang:'all', rlang:'all', showPin:false };
+const A = { dayF:'all', repF:'all', auth: localStorage.getItem('sb_auth') || '', data: null, shift:'all', rshift:'all', lang:'all', rlang:'all', showPin:false };
 function adminInit(){
   $('#admin').classList.remove('hidden'); tickClocks();
   api('config').then(applyCfg).catch(()=>{});
@@ -659,43 +670,95 @@ function presenceBar(a, ev, isToday){
   const mark = isToday && now > S && now < E ? `<em style="left:${pct(now)}%"></em>` : '';
   return `<div class="tl">${segs}${mark}</div><div class="tl-l"><span>${a.S}</span><span>${a.E}</span></div>`;
 }
+// Күндік сүзгілер: санағы бар тақтайшаны басқанда тек сол мұғалімдер көрсетіледі.
+const DAY_F = {
+  all: () => true,
+  inside: r => r.inside,
+  ok: r => !r.absent && !r.late && !r.early && !r.noLeave && !r.gaps && r.state !== 'wait',
+  late: r => r.late > 0,
+  early: r => r.early > 0,
+  noLeave: r => r.noLeave,
+  absent: r => r.absent,
+};
+// «қаз 12 · орыс 5» деген шағын жазу
+function langSplit(list, plain, pre){
+  const kz = list.filter(x => x.t.lang !== 'орыс').length, ru = list.length - kz;
+  if (!list.length) return plain ? '' : '<small>&nbsp;</small>';
+  const txt = `қаз ${kz} · орыс ${ru}`;
+  return plain ? (pre || '') + txt : `<small>${txt}</small>`;
+}
+// «Барлық бөлім» таңдалса, тізімді қазақ және орыс бөлімдеріне бөліп көрсетеді
+function byLang(rows, lang, cols, render){
+  if (lang !== 'all') return rows.map(render).join('');
+  const groups = [['қаз', 'Қазақ сыныптары'], ['орыс', 'Орыс сыныптары']];
+  return groups.map(([v, title]) => {
+    const g = rows.filter(x => (x.t.lang === 'орыс' ? 'орыс' : 'қаз') === v);
+    return g.length ? `<tr class="grp"><td colspan="${cols}">${title}<span>${g.length} мұғалім</span></td></tr>` + g.map(render).join('') : '';
+  }).join('');
+}
+function fbar(sel, f, tiles, n, clear){
+  const t = tiles.find(x => x[0] === f);
+  $(sel).innerHTML = f === 'all' || !t ? '' : `<div class="fbar">Көрсетілуде: <b>${t[1]} ${esc(t[2])}</b> — ${n} мұғалім <button type="button">✕ Барлығын көрсету</button></div>`;
+  const b = $(sel + ' button'); if (b) b.onclick = clear;
+}
 function renderDay(){
   const d = A.data, isToday = d.day === d.today;
-  const rows = d.dayRows.map(r => ({ r, t: tById(r.id) })).filter(x => inShift(x.t, A.shift) && inLang(x.t, A.lang));
-  const cnt = { inside:0, late:0, early:0, absent:0, ok:0 };
-  rows.forEach(({r}) => { if (r.inside) cnt.inside++; if (r.late) cnt.late++; if (r.early) cnt.early++; if (r.absent) cnt.absent++; if (!r.absent && !r.late && !r.early && !r.noLeave && !r.gaps && r.state!=='wait') cnt.ok++; });
-  $('#aStats').innerHTML = [
-    ['🏫', cnt.inside, isToday ? 'Қазір мектепте' : 'Мектепте қалды', 'var(--okbg)'],
-    ['✅', cnt.ok, 'Тәртіпте', 'var(--infobg)'],
-    ['⏰', cnt.late, 'Кешіккен', 'var(--warnbg)'],
-    ['🚪', cnt.early, 'Ерте кеткен', 'var(--badbg)'],
-    ['❌', cnt.absent, 'Келмеген', 'var(--badbg)'],
-  ].map(([i,n,s,bg]) => `<div class="stat rise"><div class="ic" style="background:${bg}">${i}</div><div><b>${n}</b><span>${s}</span></div></div>`).join('');
+  const base = d.dayRows.map(r => ({ r, t: tById(r.id) })).filter(x => inShift(x.t, A.shift) && inLang(x.t, A.lang));
+  const tiles = [
+    ['all',     '👥', 'Барлығы', 'var(--sky)'],
+    ['inside',  '🏫', isToday ? 'Қазір мектепте' : 'Мектепте қалды', 'var(--okbg)'],
+    ['ok',      '✅', 'Тәртіпте', 'var(--infobg)'],
+    ['late',    '⏰', 'Кешіккен', 'var(--warnbg)'],
+    ['early',   '🚪', 'Ерте кеткен', 'var(--badbg)'],
+    ['noLeave', '❔', 'Кетуін белгілемеген', 'var(--warnbg)'],
+    ['absent',  '❌', 'Келмеген', 'var(--badbg)'],
+  ];
+  $('#aStats').innerHTML = tiles.map(([k,i,label,bg]) => {
+    const hit = base.filter(x => DAY_F[k](x.r));
+    return `<button class="stat f rise ${A.dayF===k?'on':''}" data-f="${k}" title="Басып, тек осыларды көрсету"><div class="ic" style="background:${bg}">${i}</div><div><b>${hit.length}</b><span>${label}</span>${langSplit(hit)}</div></button>`;
+  }).join('');
+  $$('#aStats .stat').forEach(b => b.onclick = () => { A.dayF = (A.dayF === b.dataset.f ? 'all' : b.dataset.f); renderDay(); });
+  const rows = base.filter(x => DAY_F[A.dayF](x.r));
+  fbar('#aFbar', A.dayF, tiles, rows.length, () => { A.dayF = 'all'; renderDay(); });
   const order = r => r.absent ? 0 : r.early ? 1 : r.late ? 2 : r.noLeave || r.gaps ? 3 : r.inside ? 4 : 5;
-  rows.sort((a,b) => order(a.r) - order(b.r) || a.t.name.localeCompare(b.t.name,'kk'));
-  $('#aDayBody').innerHTML = rows.map(({r,t}) => {
+  rows.sort((a,b) => A.dayF==='late' ? b.r.late - a.r.late : A.dayF==='early' ? b.r.early - a.r.early : order(a.r) - order(b.r) || a.t.name.localeCompare(b.t.name,'kk'));
+  $('#aDayBody').innerHTML = byLang(rows, A.lang, 6, ({r,t}) => {
     const ins = r.events.filter(e=>e.type==='in'), outs = r.events.filter(e=>e.type==='out');
     return `<tr><td>${nameCell(t)}</td><td>${shiftChip(t.shift)}</td>
       <td class="num">${ins[0] ? esc(ins[0].time) : '<span class="mut">—</span>'}</td>
       <td class="num">${r.last ? esc(r.last) : (outs.length ? esc(outs[outs.length-1].time) : '<span class="mut">—</span>')}</td>
       <td>${r.state==='wait' ? '<span class="mut sm">Ауысым басталмады</span>' : presenceBar(r, r.events, isToday)}</td>
       <td>${dayChips(r)}</td></tr>`;
-  }).join('') || `<tr><td colspan="6" class="empty">Мұғалімдер тізімі бос. Google кестедегі «Мұғалімдер» парағына енгізіңіз.</td></tr>`;
+  }) || `<tr><td colspan="6" class="empty">${A.dayF==='all' ? 'Мұғалімдер тізімі бос. Google кестедегі «Мұғалімдер» парағына енгізіңіз.' : '🎉 Бұл топта ешкім жоқ'}</td></tr>`;
 }
 function renderReport(){
   const R = A.data.report;
-  const rows = R.rows.map(s => ({ s, t: tById(s.id) })).filter(x => inShift(x.t, A.rshift) && inLang(x.t, A.rlang)).sort((a,b) => b.s.lost - a.s.lost);
+  const base = R.rows.map(s => ({ s, t: tById(s.id) })).filter(x => inShift(x.t, A.rshift) && inLang(x.t, A.rlang));
+  const sum = (list, k) => list.reduce((a,x)=>a+x.s[k],0);
+  const tiles = [
+    ['all',     '👥', 'Барлық мұғалім'],
+    ['absent',  '❌', 'Келмеген жағдай'],
+    ['late',    '⏰', 'Кешігу'],
+    ['early',   '🚪', 'Ерте кету'],
+    ['noLeave', '❔', 'Кетуін белгілемеген'],
+  ];
+  $('#rStats').innerHTML = `<div class="stat"><div class="ic" style="background:var(--sky)">📅</div><div><b>${R.days}</b><span>Мектеп күні</span><small>⌛ ${fmtMin(sum(base,'lost'))} жоғалған</small></div></div>` +
+    tiles.map(([k,i,label]) => {
+      const hit = k==='all' ? base : base.filter(x => x.s[k] > 0);
+      const n = k==='all' ? base.length : sum(base, k);
+      return `<button class="stat f ${A.repF===k?'on':''}" data-f="${k}" title="Басып, тек осыларды көрсету"><div class="ic" style="background:var(--sky)">${i}</div><div><b>${n}</b><span>${label}</span><small>${k==='all' ? langSplit(hit, true) : hit.length + ' мұғалім' + langSplit(hit, true, ' · ')}</small></div></button>`;
+    }).join('');
+  $$('#rStats .stat.f').forEach(b => b.onclick = () => { A.repF = (A.repF === b.dataset.f ? 'all' : b.dataset.f); renderReport(); });
+  const rows = (A.repF==='all' ? base : base.filter(x => x.s[A.repF] > 0))
+    .sort((a,b) => A.repF==='all' ? b.s.lost - a.s.lost : b.s[A.repF] - a.s[A.repF] || b.s.lost - a.s.lost);
+  fbar('#rFbar', A.repF, tiles, rows.length, () => { A.repF = 'all'; renderReport(); });
   const max = Math.max(1, ...rows.map(x=>x.s.lost));
-  const sum = k => rows.reduce((a,x)=>a+x.s[k],0);
-  $('#rStats').innerHTML = [
-    ['📅', R.days, 'Мектеп күні'], ['❌', sum('absent'), 'Келмеген жағдай'], ['⏰', sum('late'), 'Кешігу'], ['🚪', sum('early'), 'Ерте кету'], ['⌛', fmtMin(sum('lost')), 'Жалпы жоғалған уақыт'],
-  ].map(([i,n,s]) => `<div class="stat"><div class="ic" style="background:var(--sky)">${i}</div><div><b style="font-size:${String(n).length>6?'20px':'28px'}">${n}</b><span>${s}</span></div></div>`).join('');
   const n = (v, c) => v ? `<span class="chip ${c}">${v}</span>` : '<span class="mut">0</span>';
-  $('#rBody').innerHTML = rows.map(({s,t}) => `<tr><td>${nameCell(t)}</td><td>${shiftChip(t.shift)}</td><td class="num">${s.days}</td>
+  $('#rBody').innerHTML = byLang(rows, A.rlang, 8, ({s,t}) => `<tr><td>${nameCell(t)}</td><td>${shiftChip(t.shift)}</td><td class="num">${s.days}</td>
     <td>${n(s.absent,'c-bad')}</td><td>${n(s.late,'c-warn')}${s.lateMin?`<div class="mut sm">${fmtMin(s.lateMin)}</div>`:''}</td><td>${n(s.early,'c-bad')}${s.earlyMin?`<div class="mut sm">${fmtMin(s.earlyMin)}</div>`:''}</td><td>${n(s.noLeave,'c-warn')}</td>
-    <td><div class="row" style="gap:10px;flex-wrap:nowrap"><div class="bar grow"><i style="width:${s.lost/max*100}%"></i></div><b class="num sm">${fmtMin(s.lost)}</b></div></td></tr>`).join('')
-    || '<tr><td colspan="8" class="empty">Дерек жоқ</td></tr>';
-  const inc = R.incidents.filter(([d,id]) => inShift(tById(id), A.rshift) && inLang(tById(id), A.rlang));
+    <td><div class="row" style="gap:10px;flex-wrap:nowrap"><div class="bar grow"><i style="width:${s.lost/max*100}%"></i></div><b class="num sm">${fmtMin(s.lost)}</b></div></td></tr>`)
+    || `<tr><td colspan="8" class="empty">${A.repF==='all' ? 'Дерек жоқ' : '🎉 Бұл кезеңде ондай жағдай жоқ'}</td></tr>`;
+  const inc = R.incidents.filter(([d,id,k]) => inShift(tById(id), A.rshift) && inLang(tById(id), A.rlang) && (A.repF==='all' || k===A.repF));
   const cls = { absent:'c-bad', late:'c-warn', early:'c-bad', noLeave:'c-warn', gap:'c-warn' };
   $('#rInc').innerHTML = inc.map(([d,id,k,txt]) => { const t = tById(id); return `<tr><td class="num">${fmtDate(d)}</td><td>${esc(t.name)} <span class="mut sm">${esc(t.cls)}</span></td><td><span class="chip ${cls[k]}">${esc(txt)}</span></td></tr>`; }).join('')
     || '<tr><td colspan="3" class="empty">🎉 Бұл кезеңде бұзушылық жоқ</td></tr>';
