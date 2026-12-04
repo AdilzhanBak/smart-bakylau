@@ -320,6 +320,7 @@ tr.sub td{background:#fbfdfe;padding:6px 10px 6px 34px;font-size:13.5px}
           <div class="scroll"><table><thead><tr><th>Оқушы</th><th>Сынып</th><th>Сынып жетекші</th><th>Кешігу саны</th><th>Жалпы</th><th>Соңғы күндері</th></tr></thead><tbody id="spBody"></tbody></table></div>
         </div>
         <div class="card noprint" id="sMissing" style="margin-top:16px"></div>
+        <div class="card noprint" id="dutyCard" style="margin-top:16px"></div>
       </section>
 
       <!-- Есеп -->
@@ -505,8 +506,8 @@ const T = { token: (Q.get('t')||'').replace(/[^0-9A-Za-z._-]/g,''), scannedAt: D
 
 async function teacherInit(){
   $('#teacher').classList.remove('hidden'); tickClocks();
-  try { T.me = await api('me', { deviceId: getDevice() }); applyCfg(T.me.cfg); renderTeacher(); }
-  catch(e){ tError(e.message); }
+  try { T.me = await api('me', { deviceId: getDevice() }); if (T.me.duty) dCache(T.me); else localStorage.removeItem('sb_duty_me'); applyCfg(T.me.cfg); renderTeacher(); }
+  catch(e){ const c = dCached(); if (c){ T.me = c; applyCfg(c.cfg); renderTeacher(); toast('Интернет жоқ — телефонда сақталған тізім ашылды', 4500); } else tError(e.message); }
 }
 function tokenAlive(){ return T.token && Date.now() - T.scannedAt < 4.5*60*1000; }
 function statusChip(a){
@@ -519,6 +520,7 @@ function statusChip(a){
 }
 function renderTeacher(){
   const m = T.me, body = $('#tBody');
+  if (m.duty) return renderDuty();
   if (m.student) return renderStudent();
   if (!m.teacher){
     if (tokenAlive() && T.mode === 'reg') return regForm();
@@ -527,7 +529,7 @@ function renderTeacher(){
         <h2 style="font-size:20px">Алғашқы рет кіру</h2>
         <p class="mut" style="margin:6px 0 18px">Бұл телефон әлі тіркелмеген. Кім екеніңді таңда:</p>
         <button class="btn pri" id="chSt" style="width:100%;padding:18px;font-size:17px">🎒 Мен оқушымын — тіркелу</button>
-        <button class="btn ghost" id="chTe" style="width:100%;padding:15px;margin-top:10px">👩‍🏫 Мен мұғаліммін (PIN-код)</button>
+        <button class="btn ghost" id="chTe" style="width:100%;padding:15px;margin-top:10px">👩‍🏫 Мен мұғаліммін / кезекшімін (PIN)</button>
       </div>`;
       $('#chSt').onclick = () => { T.mode = 'reg'; renderTeacher(); };
       $('#chTe').onclick = () => { T.mode = 'pin'; renderTeacher(); };
@@ -536,7 +538,7 @@ function renderTeacher(){
     body.innerHTML = tokenAlive() ? `
       <div class="card rise">
         <button class="btn ghost xs" id="pinBack">← Артқа</button>
-        <h2 style="font-size:20px;margin-top:12px">Мұғалімнің алғашқы кіруі</h2>
+        <h2 style="font-size:20px;margin-top:12px">Мұғалім / кезекші — алғашқы кіру</h2>
         <p class="mut" style="margin:6px 0 18px">Әкімшіден алған 6 таңбалы PIN-кодты енгізіңіз. Осы телефон сіздің атыңызға байланады, басқа телефоннан белгі қою мүмкін болмайды.</p>
         <input id="pinIn" class="input pin" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="••••••" autocomplete="off" autocorrect="off" spellcheck="false">
         <button class="btn pri" id="pinBtn" style="width:100%;margin-top:14px;padding:15px">Растау</button>
@@ -662,7 +664,7 @@ function tError(msg, retry){
 function stStartOf(stc, shift){ return toMin(shift === '2' ? stc.st2 : stc.st1); }
 function lateChip(rec){
   if (!rec) return '<span class="chip c-ok">Кешікпеген</span>';
-  return `<span class="chip c-warn">Кешікті ${esc(rec.time)}${rec.late ? ' (+' + fmtMin(rec.late) + ')' : ''}</span>${rec.src === 'teacher' ? '<div class="mut" style="font-size:11px;margin-top:3px">жетекші белгіледі</div>' : ''}`;
+  return `<span class="chip c-warn">Кешікті ${esc(rec.time)}${rec.late ? ' (+' + fmtMin(rec.late) + ')' : ''}</span>${rec.src === 'teacher' ? `<div class="mut" style="font-size:11px;margin-top:3px">${/^Кезекші/.test(rec.by || '') ? 'кезекші белгіледі' : 'жетекші белгіледі'}</div>` : ''}`;
 }
 function renderStudent(note){
   const m = T.me, x = m.student, body = $('#tBody');
@@ -732,6 +734,146 @@ async function stCheck(){
     try { navigator.vibrate?.(80); } catch(_){}
     renderStudent(r.result && r.result.notLate ? 'Сабақ әлі басталмаған — сен кешікпедің, ештеңе жазылмады.' : '');
   } catch(e){ tError(e.message, true); }
+}
+
+/* ===================== КЕЗЕКШІ (интернетсіз де жұмыс істейді) ===================== */
+const D = { q: (() => { try { return JSON.parse(localStorage.getItem('sb_duty_q') || '[]'); } catch(_){ return []; } })(), cls:'', search:'', busy:false, timer:null };
+function dSave(){ localStorage.setItem('sb_duty_q', JSON.stringify(D.q)); }
+function dCache(me){ T.me = me; try { localStorage.setItem('sb_duty_me', JSON.stringify(me)); } catch(_){} }
+function dCached(){ try { const c = JSON.parse(localStorage.getItem('sb_duty_me') || 'null'); return c && c.duty ? c : null; } catch(_){ return null; } }
+const hmOf = t => { const p = tzParts(new Date(t)); return pad(p.h) + ':' + pad(p.mi); };
+const dNorm = n => String(n || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+function dLate(){
+  const m = T.me, late = m.today === todayStr() ? { ...m.late } : {};
+  D.q.forEach(q => { if (q.id && !late[q.id]) late[q.id] = { time: hmOf(q.t), q: true }; });
+  return late;
+}
+function dClassOpts(sel, withAll){
+  const cl = T.me.classes || [];
+  return (withAll ? `<option value="">${withAll}</option>` : '') + [['қаз','Қазақ сыныптары'],['орыс','Орыс сыныптары']].map(([v,t]) => { const g = cl.filter(c => (c.lang === 'орыс' ? 'орыс' : 'қаз') === v);
+    return g.length ? `<optgroup label="${t}">${g.map(c => `<option value="${esc(c.key)}" ${c.key === sel ? 'selected' : ''}>${esc(c.cls)} — ${esc(c.teacher)}</option>`).join('')}</optgroup>` : ''; }).join('');
+}
+function renderDuty(){
+  const m = T.me, d = m.duty, body = $('#tBody');
+  body.innerHTML = `<div id="dutyRoot"><div class="card rise">
+      <div class="who"><div class="avatar">${esc(initials(d.name))}</div>
+        <div class="grow"><h2>${esc(d.name)}</h2><div class="mut sm">🚪 Кезекші${d.pos ? ' · ' + esc(d.pos) : ''}</div></div></div>
+      <div id="dStat" style="margin-top:10px"></div>
+    </div>
+    ${d.active ? `<div class="card rise" style="margin-top:14px">
+      <input class="input" id="dSearch" placeholder="🔎 Оқушының аты-жөні бойынша іздеу" autocomplete="off" value="${esc(D.search)}">
+      <select class="input" id="dCls" style="margin-top:10px">${dClassOpts(D.cls, 'Сыныпты таңдау (не жоғарыдан іздеңіз)')}</select>
+      <div id="dList" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:12px;justify-content:center"><button class="btn ghost" id="dNew">＋ Тізімде жоқ оқушы</button></div>
+    </div>
+    <p class="mut sm" style="text-align:center;margin-top:12px">Кешіккен оқушыны тауып, «⏰ Кешікті» басыңыз — уақыты басқан сәтте жазылады. Интернет болмаса да белгілей беріңіз: белгілер телефонда сақталып, интернет қосылғанда өзі жіберіледі.</p>`
+    : `<div class="card rise" style="margin-top:14px;background:var(--warnbg)"><b>Сіз қазір белсенді кезекші емессіз.</b><p class="sm" style="margin-top:6px">Кезекші аптаңызда әкімші сізді «Белсенді» етеді, сонда осы жерде оқушылар тізімі шығады.</p></div>`}
+  </div>`;
+  if (d.active){
+    $('#dSearch').oninput = e => { D.search = e.target.value; dList(); };
+    $('#dCls').onchange = e => { D.cls = e.target.value; D.search = ''; $('#dSearch').value = ''; dList(); };
+    $('#dNew').onclick = dNewDlg;
+    dList();
+  }
+  dStat();
+  if (!D.timer){
+    D.timer = setInterval(() => { if (T.me && T.me.duty) { dSync(); dRefresh(); } }, 60000);
+    window.addEventListener('online', () => { if (T.me && T.me.duty) { dStat(); dSync(); } });
+    window.addEventListener('offline', () => { if (T.me && T.me.duty) dStat(); });
+  }
+  dSync();
+}
+function dStat(){
+  const el = $('#dStat'); if (!el) return;
+  const on = navigator.onLine, n = D.q.length, late = dLate();
+  el.innerHTML = `<span class="chip ${on ? 'c-ok' : 'c-warn'}">${on ? '🟢 Интернет бар' : '📴 Интернет жоқ'}</span>
+    <span class="chip c-info">Бүгін кешіккен: ${Object.keys(late).length + D.q.filter(q => !q.id).length}</span>
+    ${n ? `<span class="chip c-warn" title="Интернет қосылғанда өзі жіберіледі">⏳ Жіберілмеген: ${n}</span> <button class="btn xs ghost" id="dSyncBtn">↻ Жіберу</button>` : ''}`;
+  if ($('#dSyncBtn')) $('#dSyncBtn').onclick = () => dSync(true);
+}
+function dList(){
+  const el = $('#dList'); if (!el) return;
+  const m = T.me, late = dLate(), me = 'Кезекші: ' + m.duty.name, s = dNorm(D.search);
+  let rows, title = '';
+  if (s.length >= 2) { rows = m.students.filter(x => dNorm(x.name).includes(s)).slice(0, 40); title = `Іздеу: ${rows.length} оқушы`; }
+  else if (D.cls) { const [tid, cls] = D.cls.split('|'); rows = m.students.filter(x => x.tid === tid && x.cls === cls).sort((a,b) => a.name.localeCompare(b.name,'kk')); title = `${cls} сыныбы: ${rows.length} оқушы`; }
+  else { rows = m.students.filter(x => late[x.id]).sort((a,b) => late[b.id].time.localeCompare(late[a.id].time)); title = 'Бүгін кешіккендер'; }
+  const newQ = D.q.filter(q => !q.id);
+  el.innerHTML = `<div class="mut sm" style="margin:6px 0">${title}</div>` +
+    (!D.cls && s.length < 2 ? newQ.map(q => `<div class="stu"><div class="nm"><b>${esc(q.name)}</b><span class="mut sm">${esc(q.cls)} · жаңа оқушы</span></div><div class="act"><span class="chip c-warn">⏳ ${hmOf(q.t)}</span></div></div>`).join('') : '') +
+    (rows.map(x => { const r = late[x.id]; return `<div class="stu">
+      <div class="nm"><b>${esc(x.name)}</b><span class="mut sm">${esc(x.cls)}${x.status === 'pending' ? ' · расталмаған' : ''}</span></div>
+      <div class="act">${r ? `<span class="chip c-warn">${r.q ? '⏳ ' : ''}Кешікті ${esc(r.time)}</span>${!r.q && r.by === me ? `<button class="btn xs ghost" data-du="${esc(x.id)}" title="Қате белгіні алып тастау">↺</button>` : ''}`
+        : `<button class="btn xs" style="background:var(--warnbg);color:var(--warn)" data-dl="${esc(x.id)}">⏰ Кешікті</button>`}</div></div>`; }).join('')
+    || (newQ.length && !D.cls && s.length < 2 ? '' : `<p class="empty">${s.length >= 2 ? 'Табылмады. Тізімде жоқ болса — «＋ Тізімде жоқ оқушы».' : D.cls ? 'Бұл сыныпта әлі оқушы жоқ. «＋ Тізімде жоқ оқушы» арқылы қосыңыз.' : 'Бүгін әзірге ешкім белгіленбеген. Сыныпты таңдаңыз не атын іздеңіз.'}</p>`));
+  $$('[data-dl]').forEach(b => b.onclick = () => dMark(b.dataset.dl));
+  $$('[data-du]').forEach(b => b.onclick = () => dUnmark(b.dataset.du));
+}
+function dTooEarly(shift){
+  const st = T.me.stc, start = toMin(shift === '2' ? st.st2 : st.st1);
+  if (nowMin() <= start + (st.stGrace || 0)) { toast(`Сабақ ${shift === '2' ? st.st2 : st.st1}-де басталады — бұл уақытта келген оқушы кешікпеген.`, 4500); return true; }
+  return false;
+}
+const dCid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function dMark(id){
+  const x = T.me.students.find(z => z.id === id); if (!x || dTooEarly(x.shift)) return;
+  if (!confirm(`${x.name} (${x.cls}) — кешікті, ${hmOf(Date.now())}?`)) return;
+  D.q.push({ cid: dCid(), id, t: Date.now() }); dSave();
+  try { navigator.vibrate?.(40); } catch(_){}
+  dList(); dStat(); dSync();
+}
+function dNewDlg(){
+  const m = modal(`<h3>＋ Тізімде жоқ оқушы</h3>
+    <p class="mut sm" style="margin-top:4px">Оқушы кешікті деп белгіленеді және сынып жетекшіге растауға жіберіледі.</p>
+    <label class="field"><span>Сынып</span><select class="input" id="nCls">${dClassOpts(D.cls, '— сыныбын таңдаңыз —')}</select></label>
+    <label class="field" id="nShW" style="display:none"><span>Ауысым</span><select class="input" id="nSh"><option value="1">1-ауысым</option><option value="2">2-ауысым</option></select></label>
+    <label class="field"><span>Тегі мен аты</span><input class="input" id="nName" placeholder="Мыс. Серікова Айым" maxlength="60"></label>
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Кешікті деп белгілеу</button></div>`);
+  const sel = m.querySelector('#nCls'), shw = () => { const c = T.me.classes.find(z => z.key === sel.value); m.querySelector('#nShW').style.display = c && c.needShift ? '' : 'none'; };
+  sel.onchange = shw; shw();
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('[data-ok]').onclick = () => {
+    const c = T.me.classes.find(z => z.key === sel.value), name = m.querySelector('#nName').value.replace(/\s+/g, ' ').trim();
+    if (!c) return toast('Сыныбын таңдаңыз');
+    if (name.split(' ').length < 2 || name.length < 5) return toast('Тегі мен атын толық жазыңыз');
+    const same = T.me.students.find(x => x.tid === c.key.split('|')[0] && x.cls === c.cls && dNorm(x.name) === dNorm(name));
+    if (same){ m.remove(); return dMark(same.id); }
+    const shift = c.needShift ? m.querySelector('#nSh').value : (c.shift === '2' ? '2' : '1');
+    if (dTooEarly(shift)) return;
+    D.q.push({ cid: dCid(), key: c.key, cls: c.cls, name, shift, t: Date.now() }); dSave();
+    m.remove(); toast('Белгіленді ✓'); dList(); dStat(); dSync();
+  };
+}
+async function dSync(manual){
+  if (D.busy || !D.q.length) return;
+  if (!navigator.onLine && !manual) return;
+  D.busy = true;
+  const batch = D.q.slice(0, 100);
+  try {
+    const r = await api('dutyMark', { deviceId:getDevice(), marks: batch.map(q => q.id ? { cid:q.cid, id:q.id, t:q.t } : { cid:q.cid, key:q.key, name:q.name, shift:q.shift, t:q.t }) });
+    const done = {};
+    r.results.forEach(x => {
+      done[x.cid] = 1;
+      if (x.status === 'notLate') toast(`${x.name}: сабақ басталмаған уақытта келген — жазылмады`, 5000);
+      if (x.status === 'error') toast('Белгі жазылмады: ' + x.msg, 6000);
+    });
+    D.q = D.q.filter(q => !done[q.cid]); dSave();
+    dCache(r.me);
+    if (manual) toast('Жіберілді ✓');
+  } catch(e){
+    if (manual || !/Интернет/.test(e.message)) toast(e.message, 5000);
+  } finally { D.busy = false; }
+  if ($('#dutyRoot')) { dList(); dStat(); }
+}
+async function dRefresh(){
+  if (!navigator.onLine || D.busy || D.q.length || $('.modal')) return;
+  try { const me = await api('me', { deviceId:getDevice() }); if (me.duty){ const was = T.me.duty.active; dCache(me); if (was !== me.duty.active) renderDuty(); else if ($('#dutyRoot')) { dList(); dStat(); } } } catch(_){}
+}
+async function dUnmark(id){
+  const x = T.me.students.find(z => z.id === id);
+  if (!confirm(`${x.name} — кешікті белгісі алынып тасталсын ба?`)) return;
+  try { dCache(await api('dutyUnmark', { deviceId:getDevice(), id })); toast('Алынып тасталды'); dList(); dStat(); }
+  catch(e){ toast(e.message, 5000); }
 }
 
 /* ===================== СЫНЫП ЖЕТЕКШІ: МЕНІҢ СЫНЫБЫМ ===================== */
@@ -917,7 +1059,7 @@ function renderStudentsA(){
     $('#sBody').innerHTML = byLangG([...late].sort(sortLate), r => r.t.lang, 6, r => `<tr><td><b>${esc(r.x.name)}</b>${pendTag(r.x)}</td><td>${esc(r.x.cls)}</td><td>${esc(r.t.name)}</td><td class="num">${esc(r.rec.time)}</td><td><span class="chip c-warn">${fmtMin(r.rec.late)}</span></td><td class="mut sm">${r.rec.by ? esc(r.rec.by) : 'Өзі (QR)'}</td></tr>`, g => `${g.length} оқушы`)
       || '<tr><td colspan="6" class="empty">🎉 Бұл күні ешкім кешікпеген</td></tr>';
   }
-  renderPeriod();
+  renderPeriod(); renderDutiesA(d.duties);
   const TP = {}; rows.filter(r => r.x.status === 'pending').forEach(r => { (TP[r.x.tid] = TP[r.x.tid] || { t:r.t, n:0 }).n++; });
   const pl = Object.values(TP).sort((a,b) => b.n - a.n), pn = pl.reduce((a,p) => a + p.n, 0);
   $('#sMissing').innerHTML = pn ? `<h3 style="font-size:15px">⏳ Сынып жетекші әлі растамаған тіркелулер: ${pn}</h3><p class="mut sm" style="margin:6px 0 10px">Оқушылар өздері тіркелді; жетекшілер «Менің сыныбым» бөлімінде растауы не қабылдамауы керек.</p><div class="mut sm">${pl.map(p => `${esc(p.t.name)} — ${p.n}`).join(' · ')}</div>`
@@ -963,6 +1105,43 @@ function stExcel(){
   const a = document.createElement('a'); a.href = URL.createObjectURL(xlsxBuild(sheets));
   a.download = `кешіккен_оқушылар_${d.day}.xlsx`; document.body.append(a); a.click(); a.remove();
   toast('Excel файлы жүктелді ✓');
+}
+
+/* ===================== ӘКІМШІ: КЕЗЕКШІЛЕР ===================== */
+const DA = { show:false };
+function renderDutiesA(list){
+  const el = $('#dutyCard'); if (!el) return;
+  list = list || [];
+  el.innerHTML = `<div class="toolbar" style="margin-bottom:6px"><h3 style="font-size:16px">🚪 Кезекшілер</h3><div class="grow"></div>
+      ${list.length ? `<button class="btn ghost xs" id="daPin">${DA.show ? '🙈 PIN жасыру' : '👁 PIN көрсету'}</button>` : ''}<button class="btn pri xs" id="daAdd">＋ Кезекші қосу</button></div>
+    <p class="mut sm" style="margin-bottom:8px">Апта сайын сол аптаның кезекшілерін <b>«Белсенді»</b> етіңіз. Кезекші кіреберістегі QR-ды сканерлеп, «Мен мұғаліммін / кезекшімін (PIN)» арқылы PIN-ды бір рет енгізеді. Содан кейін кешіккен оқушыларды тізімнен аты-жөнімен белгілейді — интернет болмаса да.</p>
+    ${list.length ? `<div class="scroll"><table><thead><tr><th>Аты-жөні</th><th>Лауазымы</th><th>PIN</th><th>Телефон</th><th>Белсенді</th><th></th></tr></thead><tbody>
+      ${list.map(x => `<tr><td><b>${esc(x.name)}</b></td><td class="sm">${esc(x.pos)}</td><td class="num">${DA.show ? esc(x.pin) : '••••••'}</td>
+        <td class="sm">${x.bound ? '📱 тіркелген' : '<span class="mut">тіркелмеген</span>'}</td>
+        <td><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-da="${esc(x.id)}" ${x.active ? 'checked' : ''}>${x.active ? '<span class="chip c-ok">Иә</span>' : '<span class="mut sm">Жоқ</span>'}</label></td>
+        <td style="white-space:nowrap"><button class="btn ghost xs" data-de="${esc(x.id)}" title="Өңдеу">✏️</button>${x.bound ? `<button class="btn ghost xs" data-dr="${esc(x.id)}" title="Телефонын босату">📱</button>` : ''}<button class="btn ghost xs" data-dd="${esc(x.id)}" title="Өшіру">🗑</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="empty">Кезекші әлі қосылмаған.</p>'}`;
+  const call = async (action, data, msg) => { try { await api(action, { auth:A.auth, ...data }); if (msg) toast(msg); loadStudents(true); } catch(e){ toast(e.message, 5000); } };
+  $('#daAdd').onclick = () => dutyDlg(null);
+  if ($('#daPin')) $('#daPin').onclick = () => { DA.show = !DA.show; renderDutiesA(list); };
+  $$('[data-da]').forEach(c => c.onchange = () => call('adminDutyActive', { id:c.dataset.da, active:c.checked }, c.checked ? 'Белсенді ✓' : 'Белсенді емес'));
+  $$('[data-de]').forEach(b => b.onclick = () => dutyDlg(list.find(x => x.id === b.dataset.de)));
+  $$('[data-dr]').forEach(b => b.onclick = () => { if (confirm('Телефонын босату керек пе? Кезекші жаңа телефоннан PIN-ды қайта енгізеді.')) call('adminResetDuty', { id:b.dataset.dr }, 'Босатылды'); });
+  $$('[data-dd]').forEach(b => b.onclick = () => { const x = list.find(z => z.id === b.dataset.dd); if (confirm(`${x.name} кезекшілер тізімінен өшірілсін бе? (Қойған белгілері сақталады)`)) call('adminDeleteDuty', { id:x.id }, 'Өшірілді'); });
+}
+function dutyDlg(x){
+  const m = modal(`<h3>${x ? '✏️ Кезекшіні өңдеу' : '＋ Жаңа кезекші'}</h3>
+    <label class="field"><span>Аты-жөні</span><input class="input" id="duName" value="${esc(x ? x.name : '')}"></label>
+    <label class="field"><span>Лауазымы</span><input class="input" id="duPos" placeholder="Мыс. Директордың тәрбие ісі жөніндегі орынбасары" value="${esc(x ? x.pos : '')}"></label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="duAct" ${!x || x.active ? 'checked' : ''}> Осы аптада кезекші (белсенді)</label>
+    ${x ? '' : '<p class="mut sm" style="margin-top:8px">Сақтағаннан кейін 6 таңбалы PIN беріледі — оны кезекшіге жеке беріңіз.</p>'}
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn ghost" data-x>Болдырмау</button><button class="btn pri" data-ok>Сақтау</button></div>`);
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('[data-ok]').onclick = async () => {
+    try { await api('adminSaveDuty', { auth:A.auth, duty:{ id: x ? x.id : '', name: m.querySelector('#duName').value, pos: m.querySelector('#duPos').value, active: m.querySelector('#duAct').checked } });
+      m.remove(); toast('Сақталды ✓'); if (!x) DA.show = true; loadStudents(true); }
+    catch(e){ toast(e.message, 5000); }
+  };
 }
 
 /* ===================== ӘКІМШІ ===================== */
@@ -1436,6 +1615,7 @@ function excel(){
 const mode = Q.get('p');
 if (mode === 'admin') adminInit();
 else teacherInit();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
